@@ -1,4 +1,5 @@
 // 公开玩家资料：昵称/头像/签名/最近在线/加入时间 + 玩过的游戏历史。
+import { getBubble } from '@/lib/bubbleStore';
 import { NextResponse } from 'next/server';
 import { createServerClient, createAdminClient } from '@/lib/supabase/server';
 
@@ -42,7 +43,7 @@ export async function GET(req: Request) {
     bio: u.bio || '',
     lastSeen: u.last_seen ? new Date(u.last_seen).getTime() : null,
     joinedAt: u.created_at ? new Date(u.created_at).getTime() : null,
-    level: u.level || 1, frame: u.frame || null,
+    level: u.level || 1, frame: u.frame || null, bubble: await getBubble(admin, u.id),
     gamesPlayed: roomIds.length,
     games: games.slice(0, 20),
   });

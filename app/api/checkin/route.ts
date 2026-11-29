@@ -1,7 +1,7 @@
 // 每日签到:每天一次。30 次一轮,每 2 次小奖(经验)、每 5 次大奖(头像框 / 动态背景 / 免费局),规则在 lib/progress。
 import { NextResponse } from 'next/server';
 import { createServerClient, createAdminClient } from '@/lib/supabase/server';
-import { ROUND, ROUND_NODES, rewardAt, gameNodesUpTo, posOf, streakFrom, FRAMES, BGS } from '@/lib/progress';
+import { ROUND, ROUND_NODES, rewardAt, gameNodesUpTo, posOf, streakFrom, FRAMES, BGS, BUBBLES } from '@/lib/progress';
 export const dynamic = 'force-dynamic';
 
 // 用玩家本地的日期(客户端传),但只接受跟服务器 UTC 日期相差一天以内的
@@ -15,6 +15,7 @@ function label(r: ReturnType<typeof rewardAt>) {
   if (!r) return null;
   if (r.kind === 'frame') { const f = FRAMES.find((x) => x.id === r.id); return { ...r, zh: `头像框「${f?.zh}」`, en: `Frame: ${f?.en}`, css: f?.css }; }
   if (r.kind === 'bg') { const b = BGS.find((x) => x.id === r.id); return { ...r, zh: `动态背景「${b?.zh}」`, en: `Background: ${b?.en}`, css: b?.swatch, name: b?.zh, nameEn: b?.en }; }
+  if (r.kind === 'bubble') { const b = BUBBLES.find((x) => x.id === r.id); return { ...r, zh: `聊天气泡「${b?.zh}」`, en: `Chat bubble: ${b?.en}`, name: b?.zh, nameEn: b?.en }; }
   if (r.kind === 'light') return { ...r, zh: `免费海龟汤 ×${r.count}`, en: `${r.count} free light games` };
   if (r.kind === 'game') return { ...r, zh: `免费跑团 / 剧本杀 ×${r.count}`, en: `${r.count} free premium game` };
   return { ...r, zh: `经验 +${r.xp}`, en: `+${r.xp} XP` };

@@ -1,6 +1,7 @@
 // 频道群聊持久化。频道:'whitelist'(白名单好友群聊,仅白名单可读写);'public'(大厅公共频道:谁都能看,登录后能说话)。
 // 公共频道的规矩:每条最多 300 字;3 秒内只能发 1 条、10 分钟最多 20 条;不能发外链;发之前过一遍内容审核;
 // 站长可以删消息、禁言。
+import { getBubbles } from '@/lib/bubbleStore';
 import { NextResponse } from 'next/server';
 import { createServerClient, createAdminClient } from '@/lib/supabase/server';
 import { getEntitlement } from '@/lib/billing/entitlement';
@@ -51,8 +52,9 @@ export async function GET(req: Request) {
   const rows = (data || []).reverse();
   const ids = Array.from(new Set(rows.map((m: any) => m.from_user).filter(Boolean)));
   const { data: us } = ids.length ? await admin.from('users').select('id, display_name, avatar_url, level, frame').in('id', ids) : { data: [] as any[] };
+  const bub = await getBubbles(admin, ids);
   const messages = rows.map((m: any) => { const p = (us || []).find((x: any) => x.id === m.from_user);
-    return { id: m.id, userId: m.from_user, name: p?.display_name || m.from_name, avatar: p?.avatar_url || null, level: p?.level || 1, frame: p?.frame || null, text: m.text, at: m.created_at, ts: new Date(m.created_at).getTime(), mine: !!user && m.from_user === user.id }; });
+    return { id: m.id, userId: m.from_user, name: p?.display_name || m.from_name, avatar: p?.avatar_url || null, level: p?.level || 1, frame: p?.frame || null, bubble: bub[m.from_user] || null, text: m.text, at: m.created_at, ts: new Date(m.created_at).getTime(), mine: !!user && m.from_user === user.id }; });
   return NextResponse.json({ messages, isAdmin: !!user && String(user.email).toLowerCase() === ADMIN, canPost: !!user });
 }
 

@@ -112,6 +112,7 @@ function Reward({ r, big }: { r: any; big?: boolean }) {
   if (!r) { icon = <CoinIcon size={sz} />; txt = '+5'; }
   else if (r.kind === 'frame') { icon = <span className="rounded-full p-[3px] block" style={{ width: sz, height: sz, background: r.css }}><span className="block w-full h-full rounded-full bg-[#14151a]" /></span>; txt = r.short; }
   else if (r.kind === 'bg') { icon = <span className="rounded-[5px] block border border-white/30" style={{ width: big ? 40 : sz * 1.4, height: big ? 26 : sz, background: r.css }} />; txt = r.short; }
+  else if (r.kind === 'bubble') { icon = <span className={`bb bb-${r.id} block rounded-[9px] rounded-bl-[3px]`} style={{ width: big ? 34 : 26, height: big ? 20 : 16 }} />; txt = r.short; }
   else if (r.kind === 'light' || r.kind === 'game') { icon = <TicketIcon size={sz} />; txt = r.short; }
   else { icon = r.big ? <ChestIcon size={sz} /> : <CoinIcon size={sz} />; txt = `+${r.xp}`; }
   return (
@@ -150,7 +151,7 @@ export function CheckinCard({ en, onDone, data, setData }: { en: boolean; onDone
     setBusy(false);
   }
   const map: Record<number, any> = {}; for (const nd of d.nodes || []) map[nd.n] = nd;
-  const short = (r: any) => !r ? null : { ...r, short: r.kind === 'frame' ? L('头像框', 'Frame') : r.kind === 'bg' ? (en ? 'Backdrop' : (r.name || '背景')) : r.kind === 'light' ? L(`海龟汤×${r.count}`, `Soup×${r.count}`) : r.kind === 'game' ? L('豪华局', 'Premium') : '' };
+  const short = (r: any) => !r ? null : { ...r, short: r.kind === 'frame' ? L('头像框', 'Frame') : r.kind === 'bg' ? (en ? 'Backdrop' : (r.name || '背景')) : r.kind === 'bubble' ? (en ? 'Bubble' : (r.name || '气泡')) : r.kind === 'light' ? L(`海龟汤×${r.count}`, `Soup×${r.count}`) : r.kind === 'game' ? L('豪华局', 'Premium') : '' };
   const todayN = d.checkedToday ? d.inRound : d.inRound + 1;
   const nb = d.nextBig; const now = new Date();
   return (
@@ -251,6 +252,32 @@ export function FramePicker({ prog, en, onChange }: { prog: any; en: boolean; on
             <span className="w-11 h-11 rounded-full p-[3px]" style={{ background: f.css }}><span className="block w-full h-full rounded-full bg-[#14151a]" /></span>
             <span className="text-[12px] text-parchment/80">{en ? f.en : f.zh}</span>
             <span className="text-[10px] text-parchment/40 leading-tight text-center">{f.unlocked ? L('已解锁', 'Unlocked') : (en ? f.den : f.dzh)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function BubblePicker({ prog, en }: { prog: any; en: boolean }) {
+  const L = (zh: string, e: string) => (en ? e : zh);
+  const [cur, setCur] = useState<string | null>(prog?.bubble || null);
+  if (!prog?.bubbles) return null;
+  async function pick(id: string | null) {
+    const r = await fetch('/api/me/bubble', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bubble: id }) }).then((x) => x.json()).catch(() => null);
+    if (r?.ok) { setCur(id); window.dispatchEvent(new CustomEvent('mn-bubble', { detail: id })); toast(L('聊天气泡已换上', 'Bubble changed'), 'info'); }
+  }
+  const items = [{ id: null as string | null, zh: '默认', en: 'Default', unlocked: true, dzh: '', den: '' }, ...prog.bubbles];
+  return (
+    <div className="mt-7">
+      <div className="text-[11px] tracking-[.3em] text-[#c9a96e]/80 mb-2.5">{L('聊天气泡', 'CHAT BUBBLES')}</div>
+      <div className="grid grid-cols-3 gap-2.5">
+        {items.map((b: any) => (
+          <button key={b.id || 'none'} disabled={!b.unlocked} onClick={() => pick(b.id)} title={en ? b.den : b.dzh}
+            className={`rounded-xl border px-2 pt-4 pb-2 flex flex-col items-center gap-1.5 ${cur === b.id ? 'border-[#e6c76e]/70 bg-[#e6c76e]/[0.06]' : 'border-white/10 bg-white/[0.02]'} ${b.unlocked ? '' : 'opacity-45'}`}>
+            <span className={`px-3 py-1.5 text-[13px] rounded-[16px] rounded-br-[5px] ${b.id ? `bb bb-${b.id}` : 'bg-[#8e2a2a] text-[#fbefe6]'}`}>{b.unlocked ? L('晚上好', 'Hey') : '🔒'}</span>
+            <span className="text-[12px] text-parchment/80">{en ? b.en : b.zh}{cur === b.id ? ' ✓' : ''}</span>
+            <span className="text-[10px] text-parchment/40 leading-tight text-center">{b.unlocked ? (b.id ? L('已解锁', 'Unlocked') : '') : (en ? b.den : b.dzh)}</span>
           </button>
         ))}
       </div>

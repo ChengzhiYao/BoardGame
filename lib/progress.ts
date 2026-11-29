@@ -60,25 +60,30 @@ export const CHECKIN_FRAMES = ['frost', 'mist', 'tide', 'watch', 'lotus', 'starl
 export const CHECKIN_BGS = ['pumpkin', 'aurora', 'graveyard', 'ufo', 'rift', 'harbor', 'eclipse', 'neon', 'meteor', 'startrail', 'snow', 'sakura', 'storm'];
 // 站长账号直接拥有这些签到背景(collection.ts 里按邮箱判断)
 export const OWNER_BGS = ['aurora', 'pumpkin', 'meteor', 'harbor', 'ufo', 'graveyard', 'eclipse', 'startrail', 'rift', 'neon'];
-export type NodeKind = 'xp' | 'frame' | 'bg' | 'light' | 'game';
+// 聊天气泡:插在大奖之间的第 3、7、13、17、23、27 次(一轮 6 个),按 CHECKIN_BUBBLES 的顺序一个个解锁;全拿完以后那一格改成 +15 经验
+export const CHECKIN_BUBBLES = ['pumpkin', 'neon', 'ufo', 'aurora', 'rift', 'graveyard', 'eclipse', 'meteor', 'harbor', 'startrail'];
+export const BUBBLE_NODES = [3, 7, 13, 17, 23, 27];
+export type NodeKind = 'xp' | 'frame' | 'bg' | 'light' | 'game' | 'bubble';
 export type Node = { n: number; big: boolean; kind: NodeKind; xp?: number; count?: number };
 export const ROUND_NODES: Node[] = [];
 for (let n = 1; n <= ROUND; n++) {
   if (n % 5 === 0) ROUND_NODES.push({ n, big: true, kind: n === 30 ? 'game' : n === 15 ? 'light' : n === 5 || n === 20 ? 'frame' : 'bg', count: n === 15 ? 2 : n === 30 ? 1 : undefined, xp: n === 15 || n === 30 ? 50 : undefined });
+  else if (BUBBLE_NODES.includes(n)) ROUND_NODES.push({ n, big: false, kind: 'bubble' });
   else if (n % 2 === 0) ROUND_NODES.push({ n, big: false, kind: 'xp', xp: 10 + Math.floor(n / 6) * 5 });
 }
 export const posOf = (k: number) => (k <= 0 ? 0 : ((k - 1) % ROUND) + 1);
 export const nodeAt = (pos: number) => ROUND_NODES.find((x) => x.n === pos);
 // 累计签到 total 次时:已经拿到几个框 / 几个背景 / 签到经验总共多少
 export function checkinLoot(total: number) {
-  let frames = 0, bgs = 0, xp = 0;
+  let frames = 0, bgs = 0, bubbles = 0, xp = 0;
   for (let k = 1; k <= total; k++) {
     const nd = nodeAt(posOf(k)); if (!nd) continue;
     if (nd.xp) xp += nd.xp;
     if (nd.kind === 'frame') { if (frames < CHECKIN_FRAMES.length) frames++; else xp += 60; }
     if (nd.kind === 'bg') { if (bgs < CHECKIN_BGS.length) bgs++; else xp += 60; }
+    if (nd.kind === 'bubble') { if (bubbles < CHECKIN_BUBBLES.length) bubbles++; else xp += 15; }
   }
-  return { frames: CHECKIN_FRAMES.slice(0, frames), bgs: CHECKIN_BGS.slice(0, bgs), xp };
+  return { frames: CHECKIN_FRAMES.slice(0, frames), bgs: CHECKIN_BGS.slice(0, bgs), bubbles: CHECKIN_BUBBLES.slice(0, bubbles), xp };
 }
 // 第 k 次签到时这一格具体给什么(日历上展示用)
 export function rewardAt(k: number): { kind: NodeKind; big: boolean; xp?: number; count?: number; id?: string } | null {
@@ -87,6 +92,10 @@ export function rewardAt(k: number): { kind: NodeKind; big: boolean; xp?: number
     const before = checkinLoot(k - 1); const list = nd.kind === 'frame' ? CHECKIN_FRAMES : CHECKIN_BGS;
     const got = nd.kind === 'frame' ? before.frames.length : before.bgs.length;
     return got < list.length ? { kind: nd.kind, big: true, id: list[got] } : { kind: 'xp', big: true, xp: 60 };
+  }
+  if (nd.kind === 'bubble') {
+    const got = checkinLoot(k - 1).bubbles.length;
+    return got < CHECKIN_BUBBLES.length ? { kind: 'bubble', big: false, id: CHECKIN_BUBBLES[got] } : { kind: 'xp', big: false, xp: 15 };
   }
   return { kind: nd.kind, big: nd.big, xp: nd.xp, count: nd.count };
 }
@@ -127,3 +136,12 @@ export function streakFrom(days: string[], today: string): { current: number; be
   while (set.has(new Date(t).toISOString().slice(0, 10))) { current++; t -= 86400000; }
   return { current, best };
 }
+
+// 聊天气泡:大厅和私信里自己发的消息用这个样式(样式在 app/globals.css 的 .bb-<id>)
+export type Bubble = { id: string; zh: string; en: string; dzh: string; den: string; test: (s: Partial<ProgStats> & { level: number }) => boolean };
+const BUBBLE_META: [string, string, string][] = [
+  ['pumpkin', '南瓜灯', 'Jack-o\'-Lantern'], ['neon', '霓虹', 'Neon'], ['ufo', '异客', 'Visitor'], ['aurora', '幽光', 'Aurora'], ['rift', '裂隙', 'Rift'],
+  ['graveyard', '鬼火', 'Will-o\'-Wisp'], ['eclipse', '日蚀', 'Eclipse'], ['meteor', '流星', 'Meteor'], ['harbor', '雾港', 'Fog Harbor'], ['startrail', '星轨', 'Star Trails'],
+];
+export const BUBBLES: Bubble[] = BUBBLE_META.map(([id, zh, en]) => ({ id, zh, en, dzh: '签到奖励', den: 'Check-in reward', test: (s) => checkinLoot(s.checkins || 0).bubbles.includes(id) }));
+export const bubbleName = (id?: string | null, en = false) => { const b = BUBBLES.find((x) => x.id === id); return b ? (en ? b.en : b.zh) : ''; };

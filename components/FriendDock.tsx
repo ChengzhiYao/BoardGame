@@ -58,6 +58,8 @@ export default function FriendDock() {
   useEffect(() => { let l: 'zh' | 'en' = 'zh'; if (pathname && pathname.startsWith('/en')) l = 'en'; else if (pathname && pathname.startsWith('/zh')) l = 'zh'; else { try { l = getClientLang(); } catch {} } setEn(l === 'en'); }, [pathname]);
   const L = (zh: string, e: string) => (en ? e : zh);
   const [me, setMe] = useState<{ uid: string; userId?: string; name: string; email: string | null; whitelisted: boolean; avatar?: string | null } | null>(null);
+  // 在「我的」里换了聊天气泡,这里立刻跟着换
+  useEffect(() => { const on = (e: any) => setMe((m) => (m ? ({ ...m, bubble: e?.detail || null } as any) : m)); window.addEventListener('mn-bubble', on); return () => window.removeEventListener('mn-bubble', on); }, []);
   const [tab, setTab] = useState<'friends' | 'online' | 'players' | 'messages' | 'lobby'>('online');
   const [open, setOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
@@ -88,10 +90,10 @@ export default function FriendDock() {
   const [lobbyById, setLobbyById] = useState<Record<string, { uid: string; name: string; roomId?: string; avatar?: string | null; loc?: string; mode?: string }>>({});
   const [peer, setPeer] = useState<Peer | null>(null);
   // 私聊对象的头像 / 头像框(在线列表里可能没有),打开时补一下
-  const [peerInfo, setPeerInfo] = useState<{ avatar?: string | null; frame?: string | null } | null>(null);
+  const [peerInfo, setPeerInfo] = useState<{ avatar?: string | null; frame?: string | null; bubble?: string | null } | null>(null);
   useEffect(() => {
     setPeerInfo(null); const id = peer?.userId; if (!id) return; let on = true;
-    fetch('/api/player?id=' + encodeURIComponent(id)).then((r) => r.json()).then((d) => { if (on && d?.ok) setPeerInfo({ avatar: d.avatar, frame: d.frame }); }).catch(() => {});
+    fetch('/api/player?id=' + encodeURIComponent(id)).then((r) => r.json()).then((d) => { if (on && d?.ok) setPeerInfo({ avatar: d.avatar, frame: d.frame, bubble: d.bubble || null }); }).catch(() => {});
     return () => { on = false; };
   }, [peer?.userId]);
   const [dms, setDms] = useState<Record<string, { name: string; msgs: Msg[] }>>({});
@@ -156,7 +158,7 @@ export default function FriendDock() {
       if (!on) return;
       if (d && d.loggedIn && d.email) {
         const wl = !!d.whitelisted;
-        setMe({ uid: d.email, userId: d.userId, name: String(d.email).split('@')[0], email: d.email, whitelisted: wl, avatar: d.avatarUrl || null, frame: d.frame || null });
+        setMe({ uid: d.email, userId: d.userId, name: String(d.email).split('@')[0], email: d.email, whitelisted: wl, avatar: d.avatarUrl || null, frame: d.frame || null, bubble: d.bubble || null } as any);
         setTab(wl ? 'friends' : 'online');
         if (wl) {
           try { const k = 'mn_announce_at'; const last = Number(localStorage.getItem(k) || 0); if (Date.now() - last > 600000) { localStorage.setItem(k, String(Date.now())); fetch('/api/announce-online', { method: 'POST' }).catch(() => {}); } } catch {}
@@ -363,7 +365,7 @@ export default function FriendDock() {
       const q = !full && lobbyAt.current ? `&after=${encodeURIComponent(lobbyAt.current)}` : '';
       const d = await fetch(`/api/group-chat?channel=public${q}`, { cache: 'no-store' }).then((r) => r.json());
       const lastAt = (d.messages || []).slice(-1)[0]?.at; if (lastAt) lobbyAt.current = lastAt;
-      const got: ChatMsg[] = (d.messages || []).map((m: any) => ({ id: m.id, text: m.text, ts: m.ts, mine: m.mine, name: m.name, avatar: m.avatar, userId: m.userId, at: m.at, level: m.level, frame: m.frame } as any));
+      const got: ChatMsg[] = (d.messages || []).map((m: any) => ({ id: m.id, text: m.text, ts: m.ts, mine: m.mine, name: m.name, avatar: m.avatar, userId: m.userId, at: m.at, level: m.level, frame: m.frame, bubble: m.bubble } as any));
       setLobby((L0) => {
         const base = full ? [] : L0.msgs.filter((m) => !(m.pending && got.some((g) => g.mine && g.text === m.text)));
         const seen = new Set(base.map((m) => m.id));
@@ -375,7 +377,7 @@ export default function FriendDock() {
   async function sendLobby() {
     const t = lobbyText.trim(); if (!t) return;
     const tmp = 'tmp' + Date.now(); setLobbyText('');
-    setLobby((L0) => ({ ...L0, msgs: [...L0.msgs, { id: tmp, text: t, ts: Date.now(), mine: true, name: me?.name, avatar: me?.avatar, frame: (me as any)?.frame, userId: me?.userId, pending: true }] }));
+    setLobby((L0) => ({ ...L0, msgs: [...L0.msgs, { id: tmp, text: t, ts: Date.now(), mine: true, name: me?.name, avatar: me?.avatar, frame: (me as any)?.frame, bubble: (me as any)?.bubble, userId: me?.userId, pending: true } as any] }));
     try {
       const r = await fetch('/api/group-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: 'public', text: t }) });
       const d = await r.json().catch(() => ({}));
@@ -680,7 +682,7 @@ export default function FriendDock() {
             return (
               <ChatView en={en} full={!isDesktop}
                 title={peer.name} subtitle={sub} avatar={{ url: peerInfo?.avatar || peer.avatar, name: peer.name, frame: peerInfo?.frame || peer.frame }}
-                me={me ? { avatar: me.avatar, name: me.name, frame: (me as any).frame } : null} peer={{ avatar: peerInfo?.avatar || peer.avatar, name: peer.name, frame: peerInfo?.frame || peer.frame }}
+                me={me ? { avatar: me.avatar, name: me.name, frame: (me as any).frame, bubble: (me as any).bubble } : null} peer={{ avatar: peerInfo?.avatar || peer.avatar, name: peer.name, frame: peerInfo?.frame || peer.frame, bubble: peerInfo?.bubble || null }}
                 right={gated ? addBtn : pid ? <button onClick={() => openProfile(pid)} className="text-[12px] px-2.5 py-1 rounded-full bg-white/[0.06] text-parchment/70">{L('资料', 'Profile')}</button> : undefined}
                 onBack={() => setPeer(null)}
                 msgs={msgs} text={dmText} setText={setDmText} send={() => (dbMode ? sendDbDm(pid!) : sendDm())}
@@ -696,7 +698,7 @@ export default function FriendDock() {
               title={L('谜夜大厅', 'MystNight Lobby')}
               subtitle={L(`公共频道 · 所有人都能看到${people.length ? ` · ${people.length + 1} 人在线` : ''}`, `Public channel · everyone can see this${people.length ? ` · ${people.length + 1} online` : ''}`)}
               onBack={isDesktop ? undefined : () => { setTab('online'); setOpen(false); }}
-              msgs={lobby.msgs} showSender me={me ? { avatar: me.avatar, name: me.name, frame: (me as any).frame } : null}
+              msgs={lobby.msgs} showSender me={me ? { avatar: me.avatar, name: me.name, frame: (me as any).frame, bubble: (me as any).bubble } : null}
               empty={lobby.loaded ? L('大厅还很安静,打个招呼吧 —— 约人开局、聊刚才那局、找队友都行', "It's quiet here — say hi, find players, or talk about your last game") : L('加载中…', 'Loading…')}
               text={lobbyText} setText={setLobbyText} send={sendLobby} maxLen={300}
               placeholder={L('在大厅说点什么…', 'Say something to everyone…')}

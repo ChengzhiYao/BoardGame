@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { FrameAvatar, LvTag } from '@/components/Progress';
 
-export type ChatMsg = { id?: string; text: string; ts?: number; mine?: boolean; name?: string; avatar?: string | null; userId?: string; pending?: boolean; failed?: boolean; level?: number; frame?: string | null };
+export type ChatMsg = { id?: string; text: string; ts?: number; mine?: boolean; name?: string; avatar?: string | null; userId?: string; pending?: boolean; failed?: boolean; level?: number; frame?: string | null; bubble?: string | null };
 
 function Ava({ url, name, size = 32 }: { url?: string | null; name: string; size?: number }) {
   const s = { width: size, height: size };
@@ -26,7 +26,7 @@ function hhmm(ts: number, en?: boolean) {
 export default function ChatView(props: {
   full?: boolean; en?: boolean;
   title: string; subtitle?: ReactNode; avatar?: { url?: string | null; name: string; frame?: string | null } | null;
-  me?: { avatar?: string | null; name?: string; frame?: string | null } | null; peer?: { avatar?: string | null; name?: string; frame?: string | null } | null; right?: ReactNode; onBack?: () => void;
+  me?: { avatar?: string | null; name?: string; frame?: string | null; bubble?: string | null } | null; peer?: { avatar?: string | null; name?: string; frame?: string | null; bubble?: string | null } | null; right?: ReactNode; onBack?: () => void;
   msgs: ChatMsg[]; showSender?: boolean; empty?: ReactNode;
   text: string; setText: (s: string) => void; send: () => void;
   hint?: ReactNode; disabled?: boolean; footer?: ReactNode; placeholder?: string; maxLen?: number;
@@ -80,6 +80,8 @@ export default function ChatView(props: {
     const others = !m.mine;
     const key = m.id || String(i);
     const menu = props.onMsgMenu && menuFor === key ? props.onMsgMenu(m) : null;
+    // 聊天气泡:自己的用我选的,别人的用 TA 选的(大厅里每条消息自带,私信用对方资料里的)
+    const bub = m.bubble || (m.mine ? props.me?.bubble : props.peer?.bubble) || null;
     rows.push(
       <div key={key} className={`flex items-end gap-2 ${m.mine ? 'justify-end' : 'justify-start'} ${sameSender ? 'mt-0.5' : 'mt-2.5'}`}>
         {others && (props.showSender || props.peer) && (lastOfGroup
@@ -90,9 +92,9 @@ export default function ChatView(props: {
           <div
             onContextMenu={props.onMsgMenu ? (e) => { e.preventDefault(); setMenuFor(menuFor === key ? null : key); } : undefined}
             onClick={props.onMsgMenu ? () => setMenuFor(menuFor === key ? null : key) : undefined}
-            className={`px-3.5 py-2 text-[15px] leading-[1.45] whitespace-pre-wrap break-words ${m.mine
-              ? `bg-[#8e2a2a] text-[#fbefe6] rounded-[20px] ${lastOfGroup ? 'rounded-br-[6px]' : ''}`
-              : `bg-[#22232a] text-parchment rounded-[20px] ${lastOfGroup ? 'rounded-bl-[6px]' : ''}`} ${m.pending ? 'opacity-60' : ''} ${m.failed ? 'ring-1 ring-red-500/70' : ''}`}>
+            className={`px-3.5 py-2 text-[15px] leading-[1.45] whitespace-pre-wrap break-words rounded-[20px] ${m.mine ? (lastOfGroup ? 'rounded-br-[6px]' : '') : (lastOfGroup ? 'rounded-bl-[6px]' : '')} ${bub
+              ? `bb bb-${bub}`
+              : m.mine ? 'bg-[#8e2a2a] text-[#fbefe6]' : 'bg-[#22232a] text-parchment'} ${m.pending ? 'opacity-60' : ''} ${m.failed ? 'ring-1 ring-red-500/70' : ''}`}>
             {m.text}
           </div>
           {m.failed && <div className="text-[11px] text-red-400/80 mt-0.5 px-1">{L('没发出去', 'Not sent')}</div>}

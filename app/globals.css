@@ -166,3 +166,41 @@ body:has(.mn-exit) .mn-stepbar { padding-left: 88px; }
 
 .no-scrollbar{scrollbar-width:none;-ms-overflow-style:none}
 .no-scrollbar::-webkit-scrollbar{display:none}
+
+/* —— 聊天气泡(签到奖励):.bb + .bb-<id>。文字颜色、底、边、光都在这里;圆角和尾巴还是用组件里的 rounded 类 —— */
+.bb { position: relative; isolation: isolate; }
+.bb::before, .bb::after { content: ""; position: absolute; pointer-events: none; }
+/* 南瓜灯:暗橙渐变 + 暖光 + 右上角一只小蝙蝠 */
+.bb-pumpkin { background: linear-gradient(140deg, #4a1606, #9a4210 70%, #c2601a); color: #fff1dc; border: 1px solid rgba(255,170,80,.55); box-shadow: 0 0 14px -4px rgba(255,138,42,.7), inset 0 1px 0 rgba(255,210,150,.25); }
+.bb-pumpkin::after { width: 30px; height: 16px; right: -9px; top: -11px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 24'%3E%3Cpath d='M22 9c-2-4-5-4-6 0-3-3-8-4-16 0 5 1 7 4 8 9 2-2 5-3 7-1 2-3 4-4 7-2 3-2 5-1 7 2 2-2 5-1 7 1 1-5 3-8 8-9-8-4-13-3-16 0-1-4-4-4-6 0z' fill='%23120608' stroke='%23ffb35a' stroke-width='1.2'/%3E%3Ccircle cx='19.5' cy='9.5' r='1' fill='%23ffb35a'/%3E%3Ccircle cx='24.5' cy='9.5' r='1' fill='%23ffb35a'/%3E%3C/svg%3E") center/contain no-repeat; }
+/* 霓虹:粉框 + 青色内光,偶尔闪一下 */
+.bb-neon { background: #14061c; color: #fff; border: 1.5px solid #ff4fb0; box-shadow: 0 0 10px rgba(255,79,176,.75), inset 0 0 10px rgba(63,240,255,.35); text-shadow: 0 0 6px rgba(255,120,200,.7); animation: bbNeon 6s steps(1) infinite; }
+@keyframes bbNeon { 0%, 91%, 94%, 100% { border-color: #ff4fb0; box-shadow: 0 0 10px rgba(255,79,176,.75), inset 0 0 10px rgba(63,240,255,.35) } 92%, 95% { border-color: #5a1f45; box-shadow: none } }
+/* 异客:墨绿 + 扫描线 + 绿光,右上角一只小飞碟 */
+.bb-ufo { background: repeating-linear-gradient(0deg, rgba(90,255,150,.06) 0 1px, transparent 1px 4px), linear-gradient(160deg, #04160d, #0a2a1a); color: #d2ffe2; border: 1px solid rgba(93,255,154,.6); box-shadow: 0 0 12px -3px rgba(61,255,138,.6); }
+.bb-ufo::after { width: 30px; height: 15px; right: -10px; top: -11px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 24'%3E%3Cellipse cx='24' cy='9' rx='8' ry='6' fill='%239dffd0' opacity='.85'/%3E%3Cellipse cx='24' cy='14' rx='22' ry='6' fill='%23202a2a' stroke='%239dffd0' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='15' r='1.4' fill='%23ffd860'/%3E%3Ccircle cx='24' cy='16.5' r='1.4' fill='%237dffb0'/%3E%3Ccircle cx='36' cy='15' r='1.4' fill='%23ffd860'/%3E%3C/svg%3E") center/contain no-repeat; }
+/* 幽光:深底 + 会流动的极光描边 */
+.bb-aurora { color: #e2fff4; border: 1.5px solid transparent; background: linear-gradient(#0c1a22, #10202a) padding-box, linear-gradient(115deg, #5fffc0, #4ab8ff, #b07cff, #5fffc0) border-box; background-size: auto, 300% 300%; animation: bbAurora 7s linear infinite; box-shadow: 0 0 14px -5px rgba(95,255,192,.6); }
+@keyframes bbAurora { from { background-position: 0 0, 0% 50% } to { background-position: 0 0, 300% 50% } }
+/* 裂隙:深紫 + 一道发光裂纹 */
+.bb-rift { background: linear-gradient(135deg, #150a28, #2c1155); color: #f0e6ff; border: 1px solid rgba(170,120,255,.6); box-shadow: 0 0 14px -4px rgba(150,90,255,.75); }
+.bb-rift::after { inset: 0; border-radius: inherit; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 100' preserveAspectRatio='none'%3E%3Cpath d='M30 0 L24 18 L31 30 L22 48 L28 62 L19 80 L24 100' fill='none' stroke='%23e2d0ff' stroke-width='1.6' opacity='.55'/%3E%3C/svg%3E") right 10px top 0/18px 100% no-repeat; mix-blend-mode: screen; }
+/* 鬼火:青蓝石板 + 一团会忽明忽暗的蓝火 */
+.bb-graveyard { background: linear-gradient(170deg, #1c2633, #121a24); color: #dceaf8; border: 1px solid rgba(120,170,230,.45); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+.bb-graveyard::after { width: 10px; height: 14px; right: -4px; top: -10px; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: radial-gradient(circle at 50% 70%, #e8fdff, #6ad8ff 45%, rgba(60,140,255,0) 72%); filter: drop-shadow(0 0 6px #5ac8ff); animation: bbWisp 2.6s ease-in-out infinite; }
+@keyframes bbWisp { 0%, 100% { opacity: .95; transform: translateY(0) } 50% { opacity: .5; transform: translateY(-3px) } }
+/* 日蚀:近黑底 + 金橙日冕描边 + 角上一枚黑日 */
+.bb-eclipse { background: radial-gradient(120% 140% at 100% 0%, #2a1408 0, #070508 55%); color: #ffe9cf; border: 1px solid rgba(255,176,96,.75); box-shadow: 0 0 16px -4px rgba(255,150,64,.8); }
+.bb-eclipse::after { width: 14px; height: 14px; right: -5px; top: -6px; border-radius: 50%; background: #050307; box-shadow: 0 0 0 1.5px #ffd59a, 0 0 8px 2px rgba(255,150,64,.9); }
+/* 流星:夜蓝 + 星点 + 一道划过的流星 */
+.bb-meteor { background: radial-gradient(1px 1px at 18% 30%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 72% 22%, #cfe0ff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 46% 78%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 88% 66%, #ffe9b8 50%, transparent 51%), linear-gradient(160deg, #0b1236, #1d2156); color: #eef2ff; border: 1px solid rgba(160,180,255,.4); overflow: hidden; }
+.bb-meteor::after { width: 40px; height: 1.5px; top: 6px; left: -40px; background: linear-gradient(90deg, transparent, #fff); transform: rotate(-12deg); animation: bbMeteor 5s ease-in infinite; }
+@keyframes bbMeteor { 0%, 70% { left: -40px; opacity: 0 } 72% { opacity: 1 } 90% { left: 110%; opacity: 0 } 100% { left: 110%; opacity: 0 } }
+/* 雾港:磨砂灰蓝 + 一道灯塔光扫过 */
+.bb-harbor { background: linear-gradient(170deg, rgba(120,140,160,.28), rgba(60,74,90,.38)); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: #f2f6fa; border: 1px solid rgba(255,255,255,.2); overflow: hidden; }
+.bb-harbor::after { top: 0; bottom: 0; width: 40%; left: -50%; background: linear-gradient(100deg, transparent, rgba(255,236,190,.28), transparent); animation: bbBeam 6s ease-in-out infinite; }
+@keyframes bbBeam { 0%, 55% { left: -50% } 85%, 100% { left: 120% } }
+/* 星轨:深夜底 + 一圈圈同心星轨 */
+.bb-startrail { background: repeating-radial-gradient(circle at 105% -10%, transparent 0 7px, rgba(180,205,255,.13) 7px 8px), linear-gradient(170deg, #060b1c, #0d1630); color: #e6eeff; border: 1px solid rgba(130,160,230,.4); }
+/* 气泡默认文字颜色 + 失败态 */
+@media (prefers-reduced-motion: reduce) { .bb, .bb::before, .bb::after { animation: none !important; } }

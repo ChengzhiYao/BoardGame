@@ -1,4 +1,5 @@
 // 成长与收藏：从一个人玩过的所有局里算出战绩、称号、汤谱、结局、调查员档案。
+import { getBubble } from '@/lib/bubbleStore';
 import { streakOf, dayKey } from '@/lib/soup/daily';
 
 export type Badge = { id: string; icon: string; zh: string; en: string; dzh: string; den: string; dark?: boolean; test: (s: Stats) => boolean };
@@ -189,7 +190,10 @@ export async function collect(admin: any, userId: string, lang: 'zh' | 'en' = 'z
     const owner = String(me?.email || '').toLowerCase() === (process.env.ADMIN_EMAIL || 'yxhzdm@gmail.com').toLowerCase();
     const bgs = P.BGS.map((b) => ({ id: b.id, zh: b.zh, en: b.en, dzh: b.dzh, den: b.den, swatch: b.swatch, unlocked: (owner && P.OWNER_BGS.includes(b.id)) || b.test({ ...stats, level: lv.level }) }));
     const equipped = frames.find((f) => f.id === pf?.avatar_frame && f.unlocked)?.id || null;
-    prog = { ...lv, title: P.titleOf(lv.level, lang === 'en'), frames, frame: equipped, bgs, bg: pf?.home_bg || 'night' };
+    const bubbles = P.BUBBLES.map((b) => ({ id: b.id, zh: b.zh, en: b.en, dzh: b.dzh, den: b.den, unlocked: owner || b.test({ ...stats, level: lv.level }) }));
+    const myBubble = await getBubble(admin, userId);
+    const bubble = bubbles.find((b) => b.id === myBubble && b.unlocked)?.id || null;
+    prog = { ...lv, title: P.titleOf(lv.level, lang === 'en'), frames, frame: equipped, bgs, bg: pf?.home_bg || 'night', bubbles, bubble };
     // 记到 users 上,别处(大厅、资料卡、排行)直接读
     await admin.from('users').update({ level: lv.level, xp: lv.xp, frame: equipped }).eq('id', userId);
   } catch {}

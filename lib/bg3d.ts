@@ -3,6 +3,7 @@
 export const DEFAULT_BG_SRC = '/coc3d-demo.html?embed=1&full=1&auto=1';
 export const BG3D: Record<string, string> = {
   pumpkin: '/bg3d/halloween.html',
+  future: '/bg3d/future.html', // 任务专属(Linger 任务),不在签到里
   aurora: '/bg3d/aurora.html',
   graveyard: '/bg3d/graveyard.html',
   ufo: '/bg3d/ufo.html',

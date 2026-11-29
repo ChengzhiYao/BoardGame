@@ -1,4 +1,5 @@
 // 成长与收藏：从一个人玩过的所有局里算出战绩、称号、汤谱、结局、调查员档案。
+import { questDone } from '@/lib/quests';
 import { getBubble } from '@/lib/bubbleStore';
 import { streakOf, dayKey } from '@/lib/soup/daily';
 
@@ -9,7 +10,7 @@ export type Stats = {
   cocEndings: number; cocGood: number; cocBad: number; cocMad: number; cocVet: number;
   jbsDone: number; botcDone: number; mccPlayed: number; companion: number; bigHost: number;
   soupPeek: number; soupGrind: number; soupWrong: number; dailyFail: number; cocDead: number; cocInsane: number;
-  checkins: number; bestCheckinStreak: number; shares: number; level: number; bestMonth?: number; monthXp?: number;
+  checkins: number; bestCheckinStreak: number; shares: number; level: number; bestMonth?: number; monthXp?: number; questLinger?: boolean;
   listens: number; ghostNights: number; lHorror: number; lScifi: number; lRomance: number; lHealing: number; lMystery: number; lFantasy: number; lReal: number; lTogether: number;
 };
 
@@ -183,6 +184,7 @@ export async function collect(admin: any, userId: string, lang: 'zh' | 'en' = 'z
     stats.checkins = cdays.length; stats.bestCheckinStreak = P.streakFrom(cdays, new Date().toISOString().slice(0, 10)).best;
     const { data: pf } = await admin.from('profiles').select('share_count, avatar_frame, home_bg').eq('user_id', userId).maybeSingle();
     stats.shares = pf?.share_count || 0;
+    stats.questLinger = await questDone(admin, userId, 'linger');
     const lv = P.levelOf(P.xpOf({ ...stats, cocEndings: stats.cocEndings }));
     stats.level = lv.level;
     const frames = P.FRAMES.map((f) => ({ id: f.id, zh: f.zh, en: f.en, dzh: f.dzh, den: f.den, css: f.css, unlocked: f.test({ ...stats, level: lv.level }) }));

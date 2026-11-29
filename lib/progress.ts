@@ -5,6 +5,7 @@ import { ALL_STICKERS, STICKERS_PER_NODE } from '@/lib/stickers';
 export type ProgStats = {
   played: number; soupSolved: number; dailyPlayed: number; cocEndings: number; jbsDone: number; botcDone: number;
   listens: number; checkins: number; shares: number; bestCheckinStreak: number; bestMonth?: number; monthXp?: number;
+  questLinger?: boolean; // 完成了「去 Linger 注册并建好 TA」任务
 };
 
 export function xpOf(s: Partial<ProgStats>): number {
@@ -60,7 +61,7 @@ export const CHECKIN_FRAMES = ['frost', 'mist', 'tide', 'watch', 'lotus', 'starl
 // 3D 场景在前(首页真的会换);签到系统 2026-11-28 才上线,还没人签到第 10 次,所以这次调整顺序不影响任何人已拿到的背景
 export const CHECKIN_BGS = ['pumpkin', 'aurora', 'graveyard', 'ufo', 'rift', 'harbor', 'eclipse', 'neon', 'meteor', 'startrail', 'snow', 'sakura', 'storm'];
 // 站长账号直接拥有这些签到背景(collection.ts 里按邮箱判断)
-export const OWNER_BGS = ['aurora', 'pumpkin', 'meteor', 'harbor', 'ufo', 'graveyard', 'eclipse', 'startrail', 'rift', 'neon'];
+export const OWNER_BGS = ['future', 'aurora', 'pumpkin', 'meteor', 'harbor', 'ufo', 'graveyard', 'eclipse', 'startrail', 'rift', 'neon'];
 // 聊天气泡:插在大奖之间的第 3、7、13、17、23、27 次(一轮 6 个),按 CHECKIN_BUBBLES 的顺序一个个解锁;全拿完以后那一格改成 +15 经验
 export const CHECKIN_BUBBLES = ['pumpkin', 'neon', 'ufo', 'aurora', 'rift', 'graveyard', 'eclipse', 'meteor', 'harbor', 'startrail'];
 export const BUBBLE_NODES = [3, 7, 13, 17, 23, 27];
@@ -124,6 +125,8 @@ export const BGS: Bg[] = [
   { id: 'storm', zh: '雷雨', en: 'Thunderstorm', dzh: '签到大奖', den: 'Check-in reward', test: (s) => checkinLoot(s.checkins || 0).bgs.includes('storm'), swatch: 'linear-gradient(180deg,#05070c,#1c2230 70%,#07080b)' },
   { id: 'bloodmoon', zh: '血月', en: 'Blood Moon', dzh: '升到 8 级', den: 'Reach level 8', test: (s) => s.level >= 8, swatch: 'linear-gradient(180deg,#14060a,#3a0f14 70%,#0b0507)' },
   { id: 'abyss', zh: '深渊', en: 'The Abyss', dzh: '升到 15 级', den: 'Reach level 15', test: (s) => s.level >= 15, swatch: 'linear-gradient(180deg,#02100f,#0b2a2c 70%,#020809)' },
+  // 任务专属:不在签到里发,只有完成「去 Linger 注册并建好 TA」的一次性任务才给
+  { id: 'future', zh: '星穹', en: 'Starhaven', dzh: '完成 Linger 任务', den: 'Linger quest reward', test: (s) => !!s.questLinger, swatch: 'url(/bg3d/thumbs/future.jpg) center/cover, linear-gradient(180deg,#040814,#0b2a4a 60%,#3fd8ff)' },
   { id: 'aurora', zh: '幽光', en: 'Eerie Aurora', dzh: '签到大奖', den: 'Check-in reward', test: (s) => checkinLoot(s.checkins || 0).bgs.includes('aurora'), swatch: 'url(/bg3d/thumbs/aurora.jpg) center/cover, linear-gradient(180deg,#030a12,#1f5a4a 30%,#10262c 70%,#04080b)' },
   { id: 'pumpkin', zh: '南瓜田', en: 'Pumpkin Patch', dzh: '签到大奖', den: 'Check-in reward', test: (s) => checkinLoot(s.checkins || 0).bgs.includes('pumpkin'), swatch: 'url(/bg3d/thumbs/pumpkin.jpg) center/cover, linear-gradient(180deg,#0e0612,#3a1622 70%,#e0762a 100%)' },
   { id: 'meteor', zh: '流星', en: 'Meteor Shower', dzh: '签到大奖', den: 'Check-in reward', test: (s) => checkinLoot(s.checkins || 0).bgs.includes('meteor'), swatch: 'url(/bg3d/thumbs/meteor.jpg) center/cover, linear-gradient(200deg,#03040c,#141833 70%,#05060c)' },

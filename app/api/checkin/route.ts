@@ -44,7 +44,9 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const admin = createAdminClient(); const today = dayOf(req, body);
   const { error } = await admin.from('checkins').insert({ user_id: user.id, day: today });
-  const already = !!error; // 主键冲突 = 今天已经打过
+  // 主键冲突(23505)= 今天已经打过;其他错误(表/字段缺失、数据库连不上)不能当成「已签」吞掉
+  if (error && (error as any).code !== '23505') { console.error('[checkin] insert failed', (error as any).code, error.message); return NextResponse.json({ ok: false, reason: 'db' }, { status: 500 }); }
+  const already = !!error;
   const st = await status(admin, user.id, today);
   let got: any = null;
   if (!already) {
@@ -55,8 +57,10 @@ export async function POST(req: Request) {
     const given = p?.checkin_rewards || 0;
     if (hits.length > given) {
       const add = hits.slice(given); const prem = add.filter((h) => h.kind === 'game').reduce((a, h) => a + h.count, 0); const lite = add.filter((h) => h.kind === 'light').reduce((a, h) => a + h.count, 0);
-      if (p) await admin.from('profiles').update({ credits: (p.credits || 0) + prem, light_credits: (p.light_credits || 0) + lite, checkin_rewards: hits.length }).eq('user_id', user.id).eq('checkin_rewards', given);
-      else await admin.from('profiles').insert({ user_id: user.id, credits: prem, light_credits: lite, checkin_rewards: hits.length });
+      const { error: e2 } = p
+        ? await admin.from('profiles').update({ credits: (p.credits || 0) + prem, light_credits: (p.light_credits || 0) + lite, checkin_rewards: hits.length }).eq('user_id', user.id).eq('checkin_rewards', given)
+        : await admin.from('profiles').insert({ user_id: user.id, credits: prem, light_credits: lite, checkin_rewards: hits.length });
+      if (e2) console.error('[checkin] reward grant failed', (e2 as any).code, e2.message);
     }
     // 解锁的框 / 背景 / 经验由 collect() 按签到次数算,这里刷新一下 users 上的等级
     try { const { collect } = await import('@/lib/collection'); await collect(admin, user.id, 'zh', false); } catch {}

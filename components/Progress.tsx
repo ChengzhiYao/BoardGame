@@ -140,11 +140,13 @@ export function CheckinCard({ en, onDone, data, setData }: { en: boolean; onDone
       const r = await fetch('/api/checkin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ day: localDay() }) }).then((x) => x.json());
       if (r.ok) {
         setD({ ...d, ...r, checkedToday: true });
-        setPop(r.got || { kind: 'xp', xp: 5, zh: '经验 +5', en: '+5 XP' }); setTimeout(() => setPop(null), 3500);
+        if (!r.already) { setPop(r.got || { kind: 'xp', xp: 5, zh: '经验 +5', en: '+5 XP' }); setTimeout(() => setPop(null), 3500); }
         window.dispatchEvent(new Event('mn-checkin'));
         onDone?.();
+      } else {
+        setPop({ err: true, zh: r.reason === 'login' ? '请先登录' : '落印失败，请稍后再试', en: r.reason === 'login' ? 'Please sign in first' : "Couldn't sign, try again later" }); setTimeout(() => setPop(null), 3500);
       }
-    } catch {}
+    } catch { setPop({ err: true, zh: '网络不好，请稍后再试', en: 'Network error, try again' }); setTimeout(() => setPop(null), 3500); }
     setBusy(false);
   }
   const map: Record<number, any> = {}; for (const nd of d.nodes || []) map[nd.n] = nd;
@@ -169,7 +171,7 @@ export function CheckinCard({ en, onDone, data, setData }: { en: boolean; onDone
       <div className="px-3 pt-3 pb-3.5">
         {pop && (
           <div className="mb-2.5 rounded-lg border border-[#c9a96e]/40 bg-[#1a1610] px-3 py-2 text-[13px] text-[#f3e8cf] text-center">
-            {L('已落印 · 获得 ', 'Signed · got ')}<b className="text-[#e6c76e]">{en ? pop.en : pop.zh}</b>{pop.kind === 'frame' || pop.kind === 'bg' ? L(' · 去「我的」换上', ' · equip it in Me') : ''}
+            {pop.err ? (en ? pop.en : pop.zh) : <>{L('已落印 · 获得 ', 'Signed · got ')}<b className="text-[#e6c76e]">{en ? pop.en : pop.zh}</b>{pop.kind === 'frame' || pop.kind === 'bg' ? L(' · 去「我的」换上', ' · equip it in Me') : ''}</>}
           </div>
         )}
         <div className="grid grid-cols-5 gap-1.5">
@@ -183,7 +185,7 @@ export function CheckinCard({ en, onDone, data, setData }: { en: boolean; onDone
                 <span className={done ? 'opacity-25' : ''}><Reward r={short(nd?.reward)} big={big} /></span>
                 {done && (
                   <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <span style={{ animation: n === d.inRound && pop ? 'mnStamp .5s ease-out' : undefined, transform: 'rotate(-14deg)', display: 'inline-flex' }}><WaxSeal size={34} /></span>
+                    <span style={{ animation: n === d.inRound && pop && !pop.err ? 'mnStamp .5s ease-out' : undefined, transform: 'rotate(-14deg)', display: 'inline-flex' }}><WaxSeal size={34} /></span>
                   </span>
                 )}
               </div>

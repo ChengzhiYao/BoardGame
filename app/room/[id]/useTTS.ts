@@ -20,7 +20,8 @@ export function useTTS(opts: { lang?: string; messages: any[]; classify: (m: any
   const inited = useRef(false);
   useEffect(() => { let off = false; try { off = localStorage.getItem('mn_voice') === 'off'; } catch {} if (!off) setMode('on'); }, []);
   const spoken = useRef<Set<string>>(new Set());
-  const queue = useRef<{ text: string; gender: string; narrator: boolean; seed: number; lang: string; audio?: string }[]>([]);
+  type Task = { text: string; gender: string; narrator: boolean; seed: number; lang: string; audio?: string; at: number; urgent?: boolean; url?: Promise<string> };
+  const queue = useRef<Task[]>([]);
   const running = useRef(false);
   const curAudio = useRef<HTMLAudioElement | null>(null);
 
@@ -40,24 +41,42 @@ export function useTTS(opts: { lang?: string; messages: any[]; classify: (m: any
     });
   }
 
+  // 先把配音请求发出去(最多同时 3 句),不用等上一句念完才开始生成;播放仍按顺序
+  function fetchUrl(task: Task): Promise<string> {
+    if (task.audio) return Promise.resolve(task.audio);
+    if (!task.url) {
+      const { at, urgent, url, ...body } = task;
+      task.url = fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roomId, ...body }) })
+        .then(async (res) => {
+          if (res.status === 429) { queue.current = []; setQuota(true); setMode('off'); return ''; }
+          if (res.status === 402) { // 真人级配音是会员专属：这句跳过，提示一次
+            if (!memberHint.current) { memberHint.current = true; try { window.dispatchEvent(new CustomEvent('mn-toast', { detail: { msg: lang === 'en' ? 'Fresh voiced narration is a member perk — saved story voices still play.' : '新的真人级配音是会员专属，已录好的故事配音照常能听。' } })); } catch {} }
+            return '';
+          }
+          if (!res.ok) return '';
+          return (await res.json())?.url || '';
+        })
+        .catch(() => '');
+    }
+    return task.url;
+  }
+  function prefetch() { queue.current.slice(0, 3).forEach((t) => { fetchUrl(t); }); }
+
+  // 文字出来超过这么久还没轮到念的,就不念了:声音落后画面太多反而更糟
+  const STALE_MS = 45000;
   async function worker() {
     if (running.current) return;
     running.current = true;
     while (queue.current.length && modeRef.current === 'on') {
-      const task = queue.current.shift()!;
+      prefetch();
+      const task = queue.current[0];
       try {
-        let url = task.audio || '';
-        if (!url) {
-          const res = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roomId, ...task }) });
-          if (res.status === 429) { queue.current = []; setQuota(true); setMode('off'); break; }
-          if (res.status === 402) { // 真人级配音是会员专属：这句跳过，提示一次
-            if (!memberHint.current) { memberHint.current = true; try { window.dispatchEvent(new CustomEvent('mn-toast', { detail: { msg: lang === 'en' ? 'Fresh voiced narration is a member perk — saved story voices still play.' : '新的真人级配音旁白是会员专属——已经录好的故事配音照常播放。', kind: 'info' } })); } catch {} }
-            continue;
-          }
-          if (!res.ok) continue;
-          url = (await res.json())?.url || '';
-        }
+        const url = await fetchUrl(task);
+        if (queue.current[0] !== task) continue; // 期间被打断(urgent)清过队列
+        queue.current.shift();
+        prefetch();
         if (!url) continue;
+        if (!task.urgent && Date.now() - task.at > STALE_MS) continue;
         await new Promise<void>((resolve) => {
           const a = new Audio(url);
           curAudio.current = a;
@@ -67,7 +86,7 @@ export function useTTS(opts: { lang?: string; messages: any[]; classify: (m: any
           a.onerror = () => { say(false); resolve(); };
           a.play().catch(() => resolve());
         });
-      } catch { /* skip */ }
+      } catch { if (queue.current[0] === task) queue.current.shift(); }
     }
     running.current = false;
   }
@@ -91,7 +110,7 @@ export function useTTS(opts: { lang?: string; messages: any[]; classify: (m: any
       {
         // 揭晓真相这类：打断正在念的和排队的，马上念
         if (c.urgent) { queue.current = []; if (curAudio.current) { try { curAudio.current.pause(); curAudio.current.onended?.(new Event('ended')); } catch {} } }
-        queue.current.push({ text: said.slice(0, 900), gender: c.gender || '', narrator: c.kind === 'narrator', seed: h, lang: zh ? 'zh' : 'en', audio: c.audio });
+        queue.current.push({ text: said.slice(0, 900), gender: c.gender || '', narrator: c.kind === 'narrator', seed: h, lang: zh ? 'zh' : 'en', audio: c.audio, at: Date.now(), urgent: !!c.urgent });
         worker();
       }
     }

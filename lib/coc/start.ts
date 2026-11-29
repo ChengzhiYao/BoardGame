@@ -22,6 +22,11 @@ export async function maybeStartPlaying(admin: any, roomId: string) {
       .eq('id', room.campaign_id)
       .maybeSingle();
     if (campaign?.setting?.opening_scene) opening = campaign.setting.opening_scene;
+    // 案卷里没写开场(生成时漏了):至少把故事钩子讲出来,并告诉玩家可以做什么,别只剩一句空话
+    else {
+      const { data: c2 } = await admin.from('campaigns').select('premise').eq('id', room.campaign_id).maybeSingle();
+      if (c2?.premise) opening = `${c2.premise}\n雾气在四周缓缓聚拢。你可以先四处看看，或者直接说出你想做的事。`;
+    }
     if (campaign?.setting?.opening_guidance) openingGuidance = campaign.setting.opening_guidance;
     if (campaign?.setting?.opening_audio) openingAudio = campaign.setting.opening_audio;
   }

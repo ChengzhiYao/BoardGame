@@ -9,7 +9,7 @@ import { getEntitlement } from '@/lib/billing/entitlement';
 // Fish 免费期到 11/30；之后新生成的真人级配音是会员（或畅玩卡 / 派对夜卡 / Linger 伴侣局）专属，本库里已录好的照旧人人免费
 const FREE_VOICE_UNTIL = Date.parse(process.env.FISH_FREE_UNTIL || '2026-12-01T00:00:00Z');
 
-export const maxDuration = 30;
+export const maxDuration = 60; // Fish 免费模型长段落要 20~40 秒,30 秒会被掐断
 
 const OAI = { female: ['nova', 'shimmer', 'alloy'], male: ['echo', 'fable'], narrator: 'onyx' };
 const AZ_ZH = { female: ['zh-CN-XiaoxiaoNeural', 'zh-CN-XiaoyiNeural', 'zh-CN-XiaohanNeural'], male: ['zh-CN-YunxiNeural', 'zh-CN-YunyangNeural', 'zh-CN-YunjianNeural'], narrator: 'zh-CN-YunyeNeural' };

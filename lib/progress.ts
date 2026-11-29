@@ -64,7 +64,7 @@ export const OWNER_BGS = ['aurora', 'pumpkin', 'meteor', 'harbor', 'ufo', 'grave
 // 聊天气泡:插在大奖之间的第 3、7、13、17、23、27 次(一轮 6 个),按 CHECKIN_BUBBLES 的顺序一个个解锁;全拿完以后那一格改成 +15 经验
 export const CHECKIN_BUBBLES = ['pumpkin', 'neon', 'ufo', 'aurora', 'rift', 'graveyard', 'eclipse', 'meteor', 'harbor', 'startrail'];
 export const BUBBLE_NODES = [3, 7, 13, 17, 23, 27];
-// 贴纸:剩下空着的第 1、9、11、19、21、29 次,每次解锁 4 个(顺序见 lib/stickers 的 ALL_STICKERS);全拿完以后那一格改成 +10 经验
+// 贴纸:剩下空着的第 1、9、11、19、21、29 次,每次解锁 1 张(顺序见 lib/stickers 的 ALL_STICKERS),这轮没发完的下一轮接着发;60 张全拿完以后那一格改成 +10 经验
 export const STICKER_NODES = [1, 9, 11, 19, 21, 29];
 export type NodeKind = 'xp' | 'frame' | 'bg' | 'light' | 'game' | 'bubble' | 'sticker';
 export type Node = { n: number; big: boolean; kind: NodeKind; xp?: number; count?: number };

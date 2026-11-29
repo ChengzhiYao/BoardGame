@@ -153,7 +153,7 @@ export function CheckinCard({ en, onDone, data, setData }: { en: boolean; onDone
     setBusy(false);
   }
   const map: Record<number, any> = {}; for (const nd of d.nodes || []) map[nd.n] = nd;
-  const short = (r: any) => !r ? null : { ...r, short: r.kind === 'frame' ? L('头像框', 'Frame') : r.kind === 'bg' ? (en ? 'Backdrop' : (r.name || '背景')) : r.kind === 'bubble' ? (en ? 'Bubble' : (r.name || '气泡')) : r.kind === 'sticker' ? L(`贴纸×${r.count}`, `Sticker×${r.count}`) : r.kind === 'light' ? L(`海龟汤×${r.count}`, `Soup×${r.count}`) : r.kind === 'game' ? L('豪华局', 'Premium') : '' };
+  const short = (r: any) => !r ? null : { ...r, short: r.kind === 'frame' ? L('头像框', 'Frame') : r.kind === 'bg' ? (en ? 'Backdrop' : (r.name || '背景')) : r.kind === 'bubble' ? (en ? 'Bubble' : (r.name || '气泡')) : r.kind === 'sticker' ? L('贴纸', 'Sticker') : r.kind === 'light' ? L(`海龟汤×${r.count}`, `Soup×${r.count}`) : r.kind === 'game' ? L('豪华局', 'Premium') : '' };
   const todayN = d.checkedToday ? d.inRound : d.inRound + 1;
   const nb = d.nextBig; const now = new Date();
   return (

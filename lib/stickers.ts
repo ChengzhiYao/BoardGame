@@ -81,9 +81,9 @@ export const stickerToken = (group: string, i: number) => `[st:${group}/${i}]`;
 export const STICKER_RE = /^\[st:([a-z]+)\/(\d{1,2})\]$/;
 export const stickerSrc = (group: string, i: number) => `/stickers/${group}/${i}.webp`;
 export const stickerOf = (text: string) => { const m = String(text || '').trim().match(STICKER_RE); if (!m) return null; const g = STICKER_GROUPS.find((x) => x.id === m[1]); const i = Number(m[2]); return g && g.items[i] ? { group: g.id, i, item: g.items[i] } : null; };
-// 签到解锁:每个贴纸格子解锁 STICKERS_PER_NODE 个,按 组0 的 0..19、组1 的 0..19 … 的顺序
-export const STICKERS_PER_NODE = 4;
-// 解锁顺序:三组轮流,每次 4 个(幽灵 0-3、黑猫 0-3、异客 0-3、幽灵 4-7 …),这样早期就能三种都有
-export const ALL_STICKERS: string[] = (() => { const out: string[] = []; for (let b = 0; b < 5; b++) for (const g of STICKER_GROUPS) for (let i = b * 4; i < b * 4 + 4; i++) out.push(`${g.id}/${i}`); return out; })();
+// 签到解锁:每个贴纸格子解锁 STICKERS_PER_NODE 张,顺序见 ALL_STICKERS
+export const STICKERS_PER_NODE = 1; // 一格一张:一轮 6 张,60 张大约 10 轮发完
+// 解锁顺序:三组轮流,一格发一张(幽灵第 1 张、黑猫第 1 张、异客第 1 张、幽灵第 2 张 …)
+export const ALL_STICKERS: string[] = (() => { const out: string[] = []; for (let i = 0; i < 20; i++) for (const g of STICKER_GROUPS) out.push(`${g.id}/${i}`); return out; })();
 export const stickerSrcOf = (key: string) => `/stickers/${key}.webp`;
 export const stickerPreview = (text: string, en = false) => (stickerOf(text) ? (en ? '[Sticker]' : '[贴纸]') : text);

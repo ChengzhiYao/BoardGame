@@ -67,7 +67,7 @@ export const STICKER_GROUPS: StickerGroup[] = [
       { pose: "finger on its lips saying shh, eyes glancing to the side", zh: "嘘", en: "Shh" },
       { pose: "sitting in the silver saucer zooming away to the side with speed lines, looking back over its shoulder with a smile, both hands holding the saucer rim", zh: "再见", en: "Bye" },
       { pose: "jumping with joy, both arms raised, big open smile", zh: "好耶", en: "Yay" },
-      { pose: "sitting in the saucer looking through a pair of dark binoculars held up to its eyes with both of its hands, nothing else in its hands", zh: "观察中", en: "Observing" },
+      { pose: "sitting in the saucer with eyes narrowed in concentration, a cyan scanning beam fanning out from its antenna tips, both hands resting on its lap", zh: "观察中", en: "Observing" },
       { pose: "sleepy half-closed eyes, head drooping, a small Zzz", zh: "瞌睡", en: "Drowsy" },
       { pose: "holding a glowing cyan heart with both hands, soft smile", zh: "比心", en: "Love" },
       { pose: "angry frown, antennae sparking small red sparks", zh: "生气", en: "Mad" },

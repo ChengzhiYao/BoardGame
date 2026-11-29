@@ -40,7 +40,7 @@ export const STICKER_GROUPS: StickerGroup[] = [
       { pose: "sitting, winking one eye with a confident smile, a small green check mark floating beside its head, both front paws on the ground", zh: "好的", en: "OK" },
       { pose: "curled up in a ball sleeping with a small Zzz", zh: "困", en: "Sleepy" },
       { pose: "sitting with an empty grey food bowl in front, teary pleading eyes", zh: "饿", en: "Hungry" },
-      { pose: "sitting with a mischievous grin, glowing purple magic sparkles and a small purple rune circle floating around it, both front paws on the ground", zh: "诅咒你", en: "Cursed!" },
+      { pose: "sitting with a sly evil grin and narrowed eyes, clearly surrounded by swirling glowing purple magic sparkles, a glowing purple rune circle on the ground under it, both front paws on the ground", zh: "诅咒你", en: "Cursed!" },
       { pose: "tilting its head with a small question mark, curious", zh: "嗯?", en: "Hmm?" },
       { pose: "eyes closed in a big happy smile with two tiny hearts", zh: "开心", en: "Happy" },
       { pose: "shocked face, eyes wide, mouth open, ears flattened back", zh: "震惊", en: "What?!" },

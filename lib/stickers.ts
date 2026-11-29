@@ -16,7 +16,7 @@ export const STICKER_GROUPS: StickerGroup[] = [
       { pose: "angry frown with furrowed brows, puffing a little steam cloud", zh: "生气", en: "Grr" },
       { pose: "sleepy wearing a striped nightcap, eyes closed, yawning", zh: "晚安", en: "Night" },
       { pose: "thinking: its right arm bent up with the hand touching its chin, its left arm hanging relaxed at its side, one small question mark beside its head", zh: "嗯?", en: "Hmm?" },
-      { pose: "peeking out from behind the edge of a dark doorway, only half the body visible", zh: "偷看", en: "Peek" },
+      { pose: "peeking out from behind a small free-standing dark purple door that is fully visible inside the image, only half of the ghost showing, curious eyes", zh: "偷看", en: "Peek" },
       { pose: "hugging a big red heart, happy closed-mouth smile", zh: "爱你", en: "Love you" },
       { pose: "shaking its head no, small sad frown, a small red X beside it", zh: "不是", en: "No" },
       { pose: "eureka face with a small glowing light bulb above its head", zh: "懂了!", en: "Got it!" },

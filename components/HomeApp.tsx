@@ -1,5 +1,6 @@
 'use client';
 // HomeApp — the homepage UI, reusable for / and /zh /en (forcedLang locks the language).
+import { BGS } from '@/lib/progress';
 import { useHomeBgSrc } from '@/components/useHomeBg';
 import LingerPromo, { LingerToast } from '@/components/LingerPromo';
 import { useState, useEffect, useRef } from 'react';
@@ -75,6 +76,18 @@ export default function HomeApp({ forcedLang }: { forcedLang?: Lang }) {
   // 3D 背景跟着手机倾斜 / 鼠标移动转动视角。iPhone 要先点一下屏幕并允许“动作与方向”才拿得到倾斜数据。
   const bgRef = useRef<HTMLIFrameElement | null>(null);
   const bgSrc = useHomeBgSrc();
+  const [peek, setPeek] = useState(false);
+  const [dim, setDim] = useState(0); // 0 = 首屏,1 = 滚过首屏
+  useEffect(() => {
+    const on = () => setDim(Math.max(0, Math.min(1, (window.scrollY - window.innerHeight * 0.25) / (window.innerHeight * 0.6))));
+    on(); window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  const bgName = (() => {
+    let id = 'night'; try { id = localStorage.getItem('mn_bg') || 'night'; } catch {}
+    const b = BGS.find((x) => x.id === id) || BGS[0];
+    return lang === 'en' ? b.en : b.zh;
+  })();
   useEffect(() => {
     let base: { b: number; g: number } | null = null;
     const send = (x: number, y: number) => { try { bgRef.current?.contentWindow?.postMessage({ type: 'tilt', x, y }, '*'); } catch {} };
@@ -189,7 +202,8 @@ export default function HomeApp({ forcedLang }: { forcedLang?: Lang }) {
   }
 
   return (
-    <main className="min-h-screen flex flex-col items-center text-center pb-16">
+    <main data-peek={peek ? '' : undefined} className="mn-home min-h-screen flex flex-col items-center text-center pb-16">
+      <style>{`.mn-home>*:not(.mn-keep){transition:opacity .6s ease}.mn-home[data-peek]>*:not(.mn-keep){opacity:0;pointer-events:none}`}</style>
       {leaving && <div className="fixed inset-0 z-[90] bg-ink" />}
       <iframe
         ref={bgRef}
@@ -197,9 +211,29 @@ export default function HomeApp({ forcedLang }: { forcedLang?: Lang }) {
         title=""
         aria-hidden
         tabIndex={-1}
-        className="fixed inset-0 w-full h-full border-0 pointer-events-none -z-20"
+        className="mn-keep fixed inset-0 w-full h-full border-0 pointer-events-none -z-20"
       />
-      <div className="fixed inset-0 pointer-events-none -z-10" style={{ background: 'radial-gradient(125% 85% at 50% 0%, rgba(12,13,16,.30), rgba(12,13,16,.68) 58%, rgba(12,13,16,.93))' }} />
+      {/* 首屏只在底部压暗(托住文字),上半屏留给动态背景;往下滚才整体压暗,保证后面的内容好读 */}
+      <div className="mn-keep fixed inset-0 pointer-events-none -z-10" style={{ background: 'linear-gradient(180deg, rgba(12,13,16,.28) 0%, rgba(12,13,16,0) 22%, rgba(12,13,16,.05) 45%, rgba(12,13,16,.72) 78%, rgba(12,13,16,.9) 100%)', opacity: peek ? 0 : 1, transition: 'opacity .6s ease' }} />
+      <div className="mn-keep fixed inset-0 pointer-events-none -z-10" style={{ background: 'radial-gradient(125% 85% at 50% 0%, rgba(12,13,16,.45), rgba(12,13,16,.75) 58%, rgba(12,13,16,.93))', opacity: peek ? 0 : dim, transition: 'opacity .25s linear' }} />
+      {/* 沉浸看背景:点一下藏起所有文字,再点任意处回来 */}
+      {!peek && dim < 0.25 && (
+        <button onClick={() => setPeek(true)} className="mn-keep fixed z-30 right-4 flex items-center gap-2 h-9 pl-3 pr-3.5 rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-[12px] tracking-[.08em] text-parchment/80 hover:text-parchment" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 18px)', opacity: 1 - dim * 4 }}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+          {lang === 'en' ? 'View scene' : '看看背景'}
+        </button>
+      )}
+      {peek && (
+        <div className="mn-keep fixed inset-0 z-40 cursor-pointer" onClick={() => setPeek(false)}>
+          <div className="absolute left-0 right-0 flex flex-col items-center gap-2" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
+            <div className="px-4 py-2 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-[13px] text-parchment/90 tracking-[.1em]">
+              {bgName}
+              <a href="/me" onClick={(e) => e.stopPropagation()} className="ml-3 text-[#c9a96e] border-b border-[#c9a96e]/40">{lang === 'en' ? 'Change' : '换一个'}</a>
+            </div>
+            <div className="text-[11px] tracking-[.2em] text-parchment/50">{lang === 'en' ? 'TAP ANYWHERE TO RETURN' : '点任意处返回'}</div>
+          </div>
+        </div>
+      )}
       <HomeTopBar lang={lang} onLang={switchLang} account={account}
         onLogin={() => setLoginGate(true)}
         onLogout={async () => { await signOut(); try { const r = await fetch('/api/billing/status'); setAccount(await r.json()); } catch { setAccount({ loggedIn: false }); } }}

@@ -29,7 +29,7 @@ const Over = ({ children }: { children: ReactNode }) => <div className="text-[10
 export function LandingHero({ lang, busy, onPlay, onMore, name, setName, needName }: { lang: Lang; busy: boolean; onPlay: () => void; onMore: () => void; name: string; setName: (v: string) => void; needName: boolean }) {
   const en = lang === 'en';
   return (
-    <section className="relative w-full min-h-[100svh] flex flex-col items-center justify-center px-6 text-center" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 48px)' }}>
+    <section className="relative w-full min-h-[100svh] flex flex-col items-center justify-end px-6 text-center" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 48px)', paddingBottom: 'max(7svh, 40px)' }}>
       <Reveal><Over>{en ? 'MystNight · AI-hosted mysteries' : 'MystNight · 谜夜'}</Over></Reveal>
       <Reveal delay={150}>
         <h1 className="mt-5 font-serif font-semibold text-[34px] leading-[1.35] sm:text-[56px] sm:leading-[1.25] tracking-[.04em] text-[#efe6d2] [text-shadow:0_2px_40px_rgba(0,0,0,.85)]">
@@ -48,7 +48,7 @@ export function LandingHero({ lang, busy, onPlay, onMore, name, setName, needNam
         </button>
         <div className="mt-3 text-[12px] tracking-[.12em] text-parchment/50">{en ? 'One-tap Google sign-in · free · no download' : 'Google 一键登录 · 免费 · 不用下载'}</div>
       </Reveal>
-      <button onClick={onMore} className="mt-12 flex flex-col items-center gap-1.5 text-[11px] tracking-[.3em] text-parchment/45 hover:text-parchment/80">
+      <button onClick={onMore} className="mt-8 flex flex-col items-center gap-1.5 text-[11px] tracking-[.3em] text-parchment/45 hover:text-parchment/80">
         {en ? 'TRY ONE HERE' : '先在这里试一碗'}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="animate-bounce"><path d="M6 9l6 6 6-6" /></svg>
       </button>

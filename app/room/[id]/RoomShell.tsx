@@ -107,9 +107,22 @@ export default function RoomShell(props: ShellProps) {
         debouncedRefresh
       );
     });
-    ch.subscribe();
+    // 实时通道连不上时(网络差、数据库没开实时推送)退回到每 6 秒刷新一次,不然页面会一直停在旧状态
+    let poll: any = null;
+    const startPoll = () => { if (!poll) poll = setInterval(() => { if (document.visibilityState === 'visible') router.refresh(); }, 6000); };
+    const stopPoll = () => { if (poll) { clearInterval(poll); poll = null; } };
+    const late = setTimeout(startPoll, 8000);
+    ch.subscribe((status: string) => {
+      if (status === 'SUBSCRIBED') { clearTimeout(late); stopPoll(); }
+      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') startPoll();
+    });
+    // 自己点了按钮(开始、选故事……)之后立刻刷新,不用等实时推送
+    const onKick = () => debouncedRefresh();
+    window.addEventListener('mn-room-refresh', onKick);
     return () => {
       if (refreshTimer.current) clearTimeout(refreshTimer.current);
+      clearTimeout(late); stopPoll();
+      window.removeEventListener('mn-room-refresh', onKick);
       supabase.removeChannel(ch);
     };
   }, [props.room.id, supabase, router]);
@@ -238,14 +251,24 @@ function Lobby(props: ShellProps) {
   const count = props.initialPlayers.length;
   const CAP = 6;
 
+  const [since, setSince] = useState(0); // 点了开始之后过了几秒
+  useEffect(() => {
+    if (!busy) return;
+    const t0 = Date.now(); setSince(0);
+    const iv = setInterval(() => setSince(Math.floor((Date.now() - t0) / 1000)), 500);
+    return () => clearInterval(iv);
+  }, [busy]);
   async function start() {
     setBusy(true); setErr('');
     try {
       const res = await fetch('/api/rooms/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roomId: props.room.id }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || (en ? 'Failed' : '开始失败'));
+      window.dispatchEvent(new Event('mn-room-refresh'));
     } catch (e: any) { setErr(e.message); setBusy(false); }
   }
+  // 等待时分几步说清楚在干什么,超过 12 秒给一个手动刷新的出口
+  const stage = since < 2 ? (en ? 'Opening the table' : '正在开桌') : since < 6 ? (en ? 'The Keeper is pulling the case files' : '守秘人在翻案卷') : (en ? 'Laying out the stories' : '正在摆出故事');
 
   return (
     <div className="w-full max-w-sm mx-auto flex flex-col items-center text-center px-5 pt-8">
@@ -255,9 +278,19 @@ function Lobby(props: ShellProps) {
       <div className="mt-5 flex items-center gap-2.5 text-[12px] tracking-wider text-parchment/50">
         <span>{en ? 'About 1 min to begin' : '1 分钟入戏'}</span><span className="w-[3px] h-[3px] rotate-45 bg-[#c9a96e]/60" /><span>{en ? `${count}/${CAP} seated` : `已入座 ${count}/${CAP}`}</span>
       </div>
-      <button onClick={start} disabled={busy} className="mt-8 w-full py-3.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] border border-[#a83232]/60 text-[#f2ead9] font-serif font-semibold tracking-[.2em] text-[17px] shadow-[0_10px_40px_-10px_rgba(125,29,29,.7)] disabled:opacity-50">
-        {busy ? (en ? 'Opening…' : '正在开始…') : count <= 1 ? (en ? 'Begin' : '开始') : (en ? `Begin with ${count}` : `${count} 人开始`)}
+      <button onClick={start} disabled={busy} className="relative overflow-hidden mt-8 w-full py-3.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] border border-[#a83232]/60 text-[#f2ead9] font-serif font-semibold tracking-[.2em] text-[17px] shadow-[0_10px_40px_-10px_rgba(125,29,29,.7)] disabled:cursor-wait">
+        {busy && <span aria-hidden className="absolute inset-y-0 left-0 bg-white/[0.07] transition-[width] duration-500 ease-out" style={{ width: `${Math.min(92, 18 + since * 9)}%` }} />}
+        <span className="relative inline-flex items-center justify-center gap-2.5">
+          {busy && <span aria-hidden className="w-3.5 h-3.5 rounded-full border-2 border-[#f2ead9]/25 border-t-[#f2ead9] animate-spin" />}
+          {busy ? stage : count <= 1 ? (en ? 'Begin' : '开始') : (en ? `Begin with ${count}` : `${count} 人开始`)}
+        </span>
       </button>
+      {busy && since >= 12 && (
+        <p className="mt-3 text-[13px] text-parchment/55">
+          {en ? 'Taking longer than usual. ' : '比平时慢一点。'}
+          <button onClick={() => location.reload()} className="text-[#c9a96e] border-b border-[#c9a96e]/40">{en ? 'Reload' : '点这里刷新'}</button>
+        </p>
+      )}
       {count < CAP && (
         <div className="mt-4 w-full flex items-center gap-2 rounded-xl border border-[#d8c7a8]/[0.13] bg-[#0b0c0f]/60 px-4 py-2.5 text-left">
           <span className="flex-1 text-[13px] text-parchment/70">{en ? 'Bring friends' : '叫朋友一起'} <span className="text-parchment/35">· {en ? 'up to 6' : '最多 6 人'}</span></span>

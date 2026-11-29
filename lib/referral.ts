@@ -74,10 +74,11 @@ export async function partnerStats(admin: any, code: string) {
 }
 
 // ---------- 达标奖励 ----------
-// ref_partners.bonus(jsonb,可空)= { start: '2026-12-12', days: 90, tiers: [{ users: 50, usd: 50 }, { users: 100, usd: 100 }] }
-// 计数:start 当天起 days 天内,通过链接注册、并且在这段时间内付过款(没退款)的玩家人数。奖励不会因为之后的退款收回。
+// ref_partners.bonus(jsonb,可空)= { start: '2026-12-12', days: 90, minUsd: 10, tiers: [{ users: 50, usd: 50 }, { users: 100, usd: 100 }] }
+// 计数:start 当天起 days 天内,通过链接注册、并且在这段时间内累计付费(不含退款)满 minUsd 的玩家人数。
+// minUsd 防止「50 个人各买一局 $1」也算达标。奖励不会因为之后的退款收回。
 export type BonusTier = { users: number; usd: number };
-export type Bonus = { start: string; days: number; tiers: BonusTier[] };
+export type Bonus = { start: string; days: number; minUsd: number; tiers: BonusTier[] };
 const DAY = 86400000;
 export function cleanBonus(b: any): Bonus | null {
   if (!b || typeof b !== 'object') return null;
@@ -89,7 +90,8 @@ export function cleanBonus(b: any): Bonus | null {
     .filter((t: BonusTier) => t.users > 0 && t.usd > 0)
     .sort((a: BonusTier, b: BonusTier) => a.users - b.users)
     .slice(0, 10);
-  return tiers.length ? { start, days, tiers } : null;
+  const minUsd = Math.min(10000, Math.max(0, Math.round(Number(b.minUsd ?? 10) * 100) / 100));
+  return tiers.length ? { start, days, minUsd, tiers } : null;
 }
 const bonusKey = (code: string, t: BonusTier) => `bonus:${code}:${t.users}`;
 
@@ -98,13 +100,16 @@ export async function bonusProgress(admin: any, p: any) {
   const from = new Date(b.start + 'T00:00:00Z'); const to = new Date(from.getTime() + b.days * DAY);
   const [{ data: sg }, { data: cm }, { data: got }] = await Promise.all([
     admin.from('ref_signups').select('user_id').eq('code', p.code).gte('created_at', from.toISOString()).lt('created_at', to.toISOString()),
-    admin.from('ref_commissions').select('referred_user_id, what').eq('code', p.code).neq('status', 'reversed').gte('created_at', from.toISOString()).lt('created_at', to.toISOString()),
+    admin.from('ref_commissions').select('referred_user_id, what, amount_cents').eq('code', p.code).neq('status', 'reversed').gte('created_at', from.toISOString()).lt('created_at', to.toISOString()),
     admin.from('ref_commissions').select('invoice_id').eq('code', p.code).like('invoice_id', `bonus:${p.code}:%`),
   ]);
   const signed = new Set((sg || []).map((r: any) => r.user_id));
-  const paid = new Set((cm || []).filter((r: any) => !String(r.what || '').startsWith('bonus_') && signed.has(r.referred_user_id)).map((r: any) => r.referred_user_id));
+  const spent = new Map<string, number>(); // 每个被推荐玩家在窗口内累计付了多少(美分)
+  for (const r of cm || []) { if (String(r.what || '').startsWith('bonus_') || !signed.has(r.referred_user_id)) continue; spent.set(r.referred_user_id, (spent.get(r.referred_user_id) || 0) + (Number(r.amount_cents) || 0)); }
+  const need = Math.round(b.minUsd * 100);
+  const paid = new Set([...spent].filter(([, c]) => c > 0 && c >= need).map(([u]) => u));
   const awarded = new Set((got || []).map((r: any) => r.invoice_id));
-  return { start: b.start, end: to.toISOString().slice(0, 10), days: b.days, count: paid.size, active: Date.now() < to.getTime(),
+  return { start: b.start, end: to.toISOString().slice(0, 10), days: b.days, minUsd: b.minUsd, count: paid.size, active: Date.now() < to.getTime(),
     tiers: b.tiers.map((t) => ({ ...t, reached: paid.size >= t.users, awarded: awarded.has(bonusKey(p.code, t)) })) };
 }
 
@@ -120,7 +125,7 @@ export async function awardBonus(admin: any, p: any, userId: string) {
       try {
         const { sendMail } = await import('@/lib/mail');
         const $ = `$${t.usd.toFixed(2)}`;
-        if (p.email) await sendMail({ to: p.email, subject: `達標獎勵 ${$}:你推薦的付費玩家達到 ${t.users} 人 · MystNight`, html: `<div style="font-family:-apple-system,Arial,sans-serif;font-size:15px;line-height:1.7;color:#1f2937">恭喜!${pr.start} 起透過你的連結註冊並付費的玩家已經達到 <b>${t.users} 人</b>。<br/>達標獎勵 <b>${$}</b> 已經記入待結算,會和分潤一起付給你。<br/><br/>查看:<a href="${SITE}/partner">${SITE.replace(/^https?:\/\//, '')}/partner</a><br/><br/><span style="color:#6b7280">Congrats! ${t.users} players have signed up and paid through your link since ${pr.start}. A ${$} bonus has been added to your pending balance.</span></div>`, text: `達標獎勵 ${$} / Bonus ${$}: ${t.users} paying players. ${SITE}/partner` });
+        if (p.email) await sendMail({ to: p.email, subject: `達標獎勵 ${$}:你推薦的付費玩家達到 ${t.users} 人 · MystNight`, html: `<div style="font-family:-apple-system,Arial,sans-serif;font-size:15px;line-height:1.7;color:#1f2937">恭喜!${pr.start} 起透過你的連結註冊並累計付費滿 $${pr.minUsd} 的玩家已經達到 <b>${t.users} 人</b>。<br/>達標獎勵 <b>${$}</b> 已經記入待結算,會和分潤一起付給你。<br/><br/>查看:<a href="${SITE}/partner">${SITE.replace(/^https?:\/\//, '')}/partner</a><br/><br/><span style="color:#6b7280">Congrats! ${t.users} players have signed up through your link and paid at least $${pr.minUsd} since ${pr.start}. A ${$} bonus has been added to your pending balance.</span></div>`, text: `達標獎勵 ${$} / Bonus ${$}: ${t.users} paying players. ${SITE}/partner` });
         await sendMail({ to: process.env.ADMIN_EMAIL || 'yxhzdm@gmail.com', subject: `合作方 ${p.name || p.code} 达到 ${t.users} 人,奖励 ${$} 已记入待付`, text: `${p.name || p.code} (${p.email}) 从 ${pr.start} 起付费玩家 ${pr.count} 人,达到 ${t.users} 人档位,奖励 ${$} 已记入待付。${SITE}/partner/admin` });
       } catch {}
     }

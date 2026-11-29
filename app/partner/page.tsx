@@ -83,7 +83,7 @@ export default function Partner() {
           </Card>
           {bn && <Card>
             <div className="text-[11px] tracking-[.25em] text-[#c9a96e]/70 mb-2">{T('达标奖励', '達標獎勵', 'BONUS')}</div>
-            <p className="text-[13px] leading-relaxed text-parchment/65">{T(`${bn.start} 到 ${bn.end},通过你的链接注册并付费的玩家达到以下人数,奖励会自动记入待结算:`, `${bn.start} 至 ${bn.end},透過你的連結註冊並付費的玩家達到以下人數,獎勵會自動記入待結算:`, `From ${bn.start} to ${bn.end}, when players who sign up and pay through your link reach these numbers, the bonus is added to your pending balance automatically:`)}</p>
+            <p className="text-[13px] leading-relaxed text-parchment/65">{T(`${bn.start} 到 ${bn.end},通过你的链接注册、并在这段时间内累计付费满 $${bn.minUsd} 的玩家达到以下人数,奖励会自动记入待结算:`, `${bn.start} 至 ${bn.end},透過你的連結註冊、並在這段期間內累計付費滿 $${bn.minUsd} 的玩家達到以下人數,獎勵會自動記入待結算:`, `From ${bn.start} to ${bn.end}, when players who sign up through your link and pay at least $${bn.minUsd} in total during this period reach these numbers, the bonus is added to your pending balance automatically:`)}</p>
             <div className="mt-3 font-serif text-[22px] text-[#efe6d2]">{bn.count} <span className="text-[13px] text-parchment/50">{T('人', '人', 'paying players')}</span></div>
             <div className="mt-2 space-y-1.5">{bn.tiers.map((t: any) => <div key={t.users} className="flex justify-between text-[13px]"><span className="text-parchment/70">{t.users} {T('人', '人', 'players')} → +${t.usd}</span><span className={t.awarded ? 'text-[#e6c76e]' : 'text-parchment/40'}>{t.awarded ? T('已获得', '已獲得', 'Earned') : T(`还差 ${Math.max(0, t.users - bn.count)} 人`, `還差 ${Math.max(0, t.users - bn.count)} 人`, `${Math.max(0, t.users - bn.count)} to go`)}</span></div>)}</div>
           </Card>}

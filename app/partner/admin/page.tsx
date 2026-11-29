@@ -59,12 +59,12 @@ export default function AdminPartners() {
 function Bonus({ p, act, inp }: any) {
   const b = p.bonus; const pr = p.bonusProgress;
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ start: b?.start || new Date().toISOString().slice(0, 10), days: String(b?.days || 90), tiers: (b?.tiers || [{ users: 50, usd: 50 }, { users: 100, usd: 100 }]).map((t: any) => `${t.users}:${t.usd}`).join(', ') });
+  const [f, setF] = useState({ start: b?.start || new Date().toISOString().slice(0, 10), days: String(b?.days || 90), minUsd: String(b?.minUsd ?? 10), tiers: (b?.tiers || [{ users: 50, usd: 50 }, { users: 100, usd: 100 }]).map((t: any) => `${t.users}:${t.usd}`).join(', ') });
   const [msg, setMsg] = useState('');
   async function save(clear = false) {
     setMsg('');
     const tiers = f.tiers.split(/[,，\s]+/).filter(Boolean).map((x: string) => { const [u, d] = x.split(/[:：]/); return { users: Number(u), usd: Number(d) }; });
-    const r: any = await act({ action: 'bonus', code: p.code, clear, bonus: { start: f.start, days: Number(f.days), tiers } });
+    const r: any = await act({ action: 'bonus', code: p.code, clear, bonus: { start: f.start, days: Number(f.days), minUsd: Number(f.minUsd), tiers } });
     setMsg(r?.ok ? '已保存' : r?.reason === 'bonus' ? '格式不对:档位写成「人数:美元」,如 50:50, 100:100' : '失败:' + (r?.reason || '') + '(如果提示没有 bonus 列,先在 Supabase 跑 supabase/migration_partner_bonus.sql)');
     if (r?.ok) setOpen(false);
   }
@@ -72,13 +72,14 @@ function Bonus({ p, act, inp }: any) {
     <div className="mt-3 border-t border-white/[0.06] pt-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-parchment/50">达标奖励</span>
-        {pr ? <span>{pr.start} 起 {pr.days} 天(到 {pr.end}{pr.active ? '' : ',已结束'}):付费玩家 <b className="text-[#e6c76e]">{pr.count}</b> 人 · {pr.tiers.map((t: any) => `${t.users} 人 $${t.usd}${t.awarded ? ' ✓已记' : t.reached ? ' 已达标' : ''}`).join(' / ')}</span> : <span className="text-parchment/40">没设</span>}
+        {pr ? <span>{pr.start} 起 {pr.days} 天(到 {pr.end}{pr.active ? '' : ',已结束'},每人累计满 ${pr.minUsd}):付费玩家 <b className="text-[#e6c76e]">{pr.count}</b> 人 · {pr.tiers.map((t: any) => `${t.users} 人 $${t.usd}${t.awarded ? ' ✓已记' : t.reached ? ' 已达标' : ''}`).join(' / ')}</span> : <span className="text-parchment/40">没设</span>}
         <button onClick={() => setOpen(!open)} className="px-2.5 py-1 rounded-lg border border-white/15 text-[12.5px]">{b ? '修改' : '设置'}</button>
         {b && <button onClick={() => { if (confirm('清掉这个合作方的达标奖励设置?已记的奖励不受影响。')) save(true); }} className="px-2.5 py-1 rounded-lg border border-white/10 text-[12.5px] text-parchment/50">清掉</button>}
       </div>
       {open && <div className="mt-2 flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1.5 text-parchment/60">从 <input type="date" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} className={inp} /></label>
         <label className="flex items-center gap-1.5 text-parchment/60">起 <input value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })} className={`${inp} w-16`} />天内</label>
+        <label className="flex items-center gap-1.5 text-parchment/60">每人累计付满 $<input value={f.minUsd} onChange={(e) => setF({ ...f, minUsd: e.target.value })} className={`${inp} w-16`} />才算</label>
         <label className="flex items-center gap-1.5 text-parchment/60">档位(人数:美元) <input value={f.tiers} onChange={(e) => setF({ ...f, tiers: e.target.value })} placeholder="50:50, 100:100" className={`${inp} w-40`} /></label>
         <button onClick={() => save()} className="px-3 py-1.5 rounded-lg bg-[#c9a96e] text-[#1a140a] font-semibold">保存</button>
       </div>}

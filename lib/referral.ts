@@ -2,7 +2,8 @@
 // - 点链接:记一次点击,浏览器记 30 天(第一次点的那个推广人算数)
 // - 30 天内注册的新用户 → 记到这个推广人名下(自己推荐自己不算)
 // - 这个用户前 N 个月(默认 3)的每一笔付款(会员月费/年费、会员卡、派对包、单局、畅玩卡、定制剧本)→ 按比例(默认 40%)记一笔分成,状态"待付"
-// - 退款的那笔分成自动作废;站长每月看待付金额,手动打款(PayPal 等)后标"已付"。没有最低打款门槛。
+// - 退款的那笔分成自动作废;站长每月看待付金额,手动打款(PayPal / Wise 等)后标"已付"。没有最低打款门槛。
+// - 达标奖励(可选,按合作方单独设,ref_partners.bonus):从某天(比如影片上线日)起 N 天内,通过链接注册并付费的玩家达到 X 人 → 自动记一笔奖励到「待付」并邮件通知。
 export const REF_COOKIE = 'mn_ref';
 export const MIN_PAYOUT_USD = 0;
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mystnight.com';
@@ -41,6 +42,7 @@ export async function recordCommission(admin: any, o: { key: string; userId: str
     const commission = Math.round(amount * rate);
     const { error } = await admin.from('ref_commissions').insert({ invoice_id: o.key, code: p.code, referred_user_id: o.userId, amount_cents: amount, commission_cents: commission, currency: (o.currency || 'usd').toLowerCase(), payment_intent: o.paymentIntent || null, stripe_invoice: o.invoice || null, what: o.what || null });
     if (error) return; // 同一笔已经记过
+    await awardBonus(admin, p, o.userId);
     try {
       const { sendMail } = await import('@/lib/mail');
       const $ = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -69,4 +71,58 @@ export async function partnerStats(admin: any, code: string) {
     earned: sum((r) => r.status !== 'reversed'), pending: sum((r) => r.status === 'pending'), paid: sum((r) => r.status === 'paid'),
     recent: rows.slice(0, 20).map((r: any) => ({ at: r.created_at, amount: r.amount_cents, commission: r.commission_cents, status: r.status, what: r.what })),
   };
+}
+
+// ---------- 达标奖励 ----------
+// ref_partners.bonus(jsonb,可空)= { start: '2026-12-12', days: 90, tiers: [{ users: 50, usd: 50 }, { users: 100, usd: 100 }] }
+// 计数:start 当天起 days 天内,通过链接注册、并且在这段时间内付过款(没退款)的玩家人数。奖励不会因为之后的退款收回。
+export type BonusTier = { users: number; usd: number };
+export type Bonus = { start: string; days: number; tiers: BonusTier[] };
+const DAY = 86400000;
+export function cleanBonus(b: any): Bonus | null {
+  if (!b || typeof b !== 'object') return null;
+  const start = String(b.start || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || isNaN(Date.parse(start + 'T00:00:00Z'))) return null;
+  const days = Math.min(365, Math.max(1, Math.round(Number(b.days) || 90)));
+  const tiers = (Array.isArray(b.tiers) ? b.tiers : [])
+    .map((t: any) => ({ users: Math.round(Number(t?.users)), usd: Math.round(Number(t?.usd) * 100) / 100 }))
+    .filter((t: BonusTier) => t.users > 0 && t.usd > 0)
+    .sort((a: BonusTier, b: BonusTier) => a.users - b.users)
+    .slice(0, 10);
+  return tiers.length ? { start, days, tiers } : null;
+}
+const bonusKey = (code: string, t: BonusTier) => `bonus:${code}:${t.users}`;
+
+export async function bonusProgress(admin: any, p: any) {
+  const b = cleanBonus(p?.bonus); if (!b) return null;
+  const from = new Date(b.start + 'T00:00:00Z'); const to = new Date(from.getTime() + b.days * DAY);
+  const [{ data: sg }, { data: cm }, { data: got }] = await Promise.all([
+    admin.from('ref_signups').select('user_id').eq('code', p.code).gte('created_at', from.toISOString()).lt('created_at', to.toISOString()),
+    admin.from('ref_commissions').select('referred_user_id, what').eq('code', p.code).neq('status', 'reversed').gte('created_at', from.toISOString()).lt('created_at', to.toISOString()),
+    admin.from('ref_commissions').select('invoice_id').eq('code', p.code).like('invoice_id', `bonus:${p.code}:%`),
+  ]);
+  const signed = new Set((sg || []).map((r: any) => r.user_id));
+  const paid = new Set((cm || []).filter((r: any) => !String(r.what || '').startsWith('bonus_') && signed.has(r.referred_user_id)).map((r: any) => r.referred_user_id));
+  const awarded = new Set((got || []).map((r: any) => r.invoice_id));
+  return { start: b.start, end: to.toISOString().slice(0, 10), days: b.days, count: paid.size, active: Date.now() < to.getTime(),
+    tiers: b.tiers.map((t) => ({ ...t, reached: paid.size >= t.users, awarded: awarded.has(bonusKey(p.code, t)) })) };
+}
+
+// 每记一笔分成后检查一次:达到新档位就记一笔奖励(同一档只记一次)
+export async function awardBonus(admin: any, p: any, userId: string) {
+  try {
+    const pr = await bonusProgress(admin, p); if (!pr) return;
+    for (const t of pr.tiers) {
+      if (!t.reached || t.awarded) continue;
+      const cents = Math.round(t.usd * 100);
+      const { error } = await admin.from('ref_commissions').insert({ invoice_id: bonusKey(p.code, t), code: p.code, referred_user_id: userId, amount_cents: 0, commission_cents: cents, currency: 'usd', payment_intent: null, stripe_invoice: null, what: `bonus_${t.users}` });
+      if (error) { console.error('[ref bonus]', error.message); continue; }
+      try {
+        const { sendMail } = await import('@/lib/mail');
+        const $ = `$${t.usd.toFixed(2)}`;
+        if (p.email) await sendMail({ to: p.email, subject: `達標獎勵 ${$}:你推薦的付費玩家達到 ${t.users} 人 · MystNight`, html: `<div style="font-family:-apple-system,Arial,sans-serif;font-size:15px;line-height:1.7;color:#1f2937">恭喜!${pr.start} 起透過你的連結註冊並付費的玩家已經達到 <b>${t.users} 人</b>。<br/>達標獎勵 <b>${$}</b> 已經記入待結算,會和分潤一起付給你。<br/><br/>查看:<a href="${SITE}/partner">${SITE.replace(/^https?:\/\//, '')}/partner</a><br/><br/><span style="color:#6b7280">Congrats! ${t.users} players have signed up and paid through your link since ${pr.start}. A ${$} bonus has been added to your pending balance.</span></div>`, text: `達標獎勵 ${$} / Bonus ${$}: ${t.users} paying players. ${SITE}/partner` });
+        await sendMail({ to: process.env.ADMIN_EMAIL || 'yxhzdm@gmail.com', subject: `合作方 ${p.name || p.code} 达到 ${t.users} 人,奖励 ${$} 已记入待付`, text: `${p.name || p.code} (${p.email}) 从 ${pr.start} 起付费玩家 ${pr.count} 人,达到 ${t.users} 人档位,奖励 ${$} 已记入待付。${SITE}/partner/admin` });
+      } catch {}
+    }
+  } catch (e) { console.error('[ref bonus]', e); }
 }

@@ -24,11 +24,11 @@ export default function Partner() {
     load();
   }, []);
   async function savePayout() { setBusy(true); await fetch('/api/ref/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'payout', payout }) }); setMsg(T('已保存', '已儲存', 'Saved')); setBusy(false); }
-  const p = d?.partner; const s = d?.stats;
+  const p = d?.partner; const s = d?.stats; const bn = d?.bonus;
   const rate = p ? Math.round(p.rate * 100) : 40; const months = p?.months || 3;
   const inp = 'w-full bg-black/30 border border-white/10 rounded-xl px-3 py-2.5 outline-none focus:border-[#c9a96e]/60 text-[14px] text-parchment placeholder:text-parchment/30';
   const gold = 'bg-gradient-to-b from-[#ecd08f] to-[#c9a96e] text-[#1a140a] font-semibold';
-  const whatName = (w?: string) => !w ? '' : w.startsWith('member_') || w.startsWith('renew_') ? T('会员', '會員', 'Membership') : w.startsWith('card') ? T('会员卡', '會員卡', 'Membership card') : w === 'party3h' ? T('派对包', '派對包', 'Party pass') : w === 'light1' ? T('单局', '單局', 'Single game') : w === 'pass2h' ? T('畅玩卡', '暢玩卡', 'Play pass') : w === 'custom1' ? T('定制剧本', '客製劇本', 'Custom script') : w.startsWith('games') ? T('豪华局', '豪華局', 'Premium games') : w;
+  const whatName = (w?: string) => !w ? '' : w.startsWith('member_') || w.startsWith('renew_') ? T('会员', '會員', 'Membership') : w.startsWith('card') ? T('会员卡', '會員卡', 'Membership card') : w === 'party3h' ? T('派对包', '派對包', 'Party pass') : w === 'light1' ? T('单局', '單局', 'Single game') : w === 'pass2h' ? T('畅玩卡', '暢玩卡', 'Play pass') : w === 'custom1' ? T('定制剧本', '客製劇本', 'Custom script') : w.startsWith('games') ? T('豪华局', '豪華局', 'Premium games') : w.startsWith('bonus_') ? T(`达标奖励(${w.slice(6)} 人)`, `達標獎勵(${w.slice(6)} 人)`, `Bonus (${w.slice(6)} players)`) : w;
 
   return (
     <main className="min-h-screen bg-[#0b0c0f] text-parchment" style={{ backgroundImage: 'radial-gradient(100% 50% at 50% 0%, rgba(201,169,110,.12), transparent 60%)' }}>
@@ -59,7 +59,7 @@ export default function Partner() {
             <h1 className="mt-1.5 font-serif text-[22px] text-[#efe6d2]">{p.name ? `${p.name} × ` : ''}{T('谜夜', '謎夜', 'MystNight')}</h1>
             <p className="mt-2 text-[14px] leading-relaxed text-parchment/70">{T(`通过你的专属链接注册的玩家,前 ${months} 个月里每一笔付款(会员、派对包、单局都算),你都拿 ${rate}%。系统自动记录,每笔都会邮件通知你;每月结算,没有最低门槛。`, `透過你的專屬連結註冊的玩家,前 ${months} 個月內每一筆付款(會員、派對包、單局都算),你都可以獲得 ${rate}%。系統自動記錄,每一筆都會寄信通知你;每月結算,沒有最低提現門檻。`, `Every player who signs up through your link: you earn ${rate}% of every payment they make in their first ${months} months — memberships, party passes and single games all count. Tracked automatically with an email for each one; paid monthly, no minimum.`)}</p>
           </Card>
-          {!p.payout && <Card className="border-[#e6c76e]/50"><div className="text-[14px] text-[#e6c76e]">{T('先在下面填一下收款方式(比如 PayPal 邮箱),我们好给你打款。', '請先在下方填寫收款方式(例如 PayPal 信箱),方便我們付款給你。', 'Please add how we should pay you (e.g. your PayPal email) below.')}</div></Card>}
+          {!p.payout && <Card className="border-[#e6c76e]/50"><div className="text-[14px] text-[#e6c76e]">{T('先在下面填一下收款方式(PayPal 邮箱,或 Wise 收款的银行资料),我们好给你打款。', '請先在下方填寫收款方式(PayPal 信箱,或 Wise 收款的銀行資料),方便我們付款給你。', 'Please add how we should pay you below (PayPal email, or bank details for a Wise transfer).')}</div></Card>}
           <Card>
             <div className="text-[11px] tracking-[.25em] text-[#c9a96e]/70 mb-2">{T('你的专属链接', '你的專屬連結', 'YOUR LINK')}</div>
             <div className="text-[14px] break-all text-[#efe6d2] bg-black/30 border border-white/10 rounded-lg px-3 py-2.5">{p.link}</div>
@@ -81,9 +81,15 @@ export default function Partner() {
             )}
             <p className="mt-3 text-[11.5px] text-parchment/40">{T('每月结算一次,没有最低打款门槛,当月有多少打多少。', '每月結算一次,沒有最低提現門檻,當月有多少就付多少。', 'Paid monthly, no minimum — whatever you earned that month.')}</p>
           </Card>
+          {bn && <Card>
+            <div className="text-[11px] tracking-[.25em] text-[#c9a96e]/70 mb-2">{T('达标奖励', '達標獎勵', 'BONUS')}</div>
+            <p className="text-[13px] leading-relaxed text-parchment/65">{T(`${bn.start} 到 ${bn.end},通过你的链接注册并付费的玩家达到以下人数,奖励会自动记入待结算:`, `${bn.start} 至 ${bn.end},透過你的連結註冊並付費的玩家達到以下人數,獎勵會自動記入待結算:`, `From ${bn.start} to ${bn.end}, when players who sign up and pay through your link reach these numbers, the bonus is added to your pending balance automatically:`)}</p>
+            <div className="mt-3 font-serif text-[22px] text-[#efe6d2]">{bn.count} <span className="text-[13px] text-parchment/50">{T('人', '人', 'paying players')}</span></div>
+            <div className="mt-2 space-y-1.5">{bn.tiers.map((t: any) => <div key={t.users} className="flex justify-between text-[13px]"><span className="text-parchment/70">{t.users} {T('人', '人', 'players')} → +${t.usd}</span><span className={t.awarded ? 'text-[#e6c76e]' : 'text-parchment/40'}>{t.awarded ? T('已获得', '已獲得', 'Earned') : T(`还差 ${Math.max(0, t.users - bn.count)} 人`, `還差 ${Math.max(0, t.users - bn.count)} 人`, `${Math.max(0, t.users - bn.count)} to go`)}</span></div>)}</div>
+          </Card>}
           <Card>
             <div className="text-[11px] tracking-[.25em] text-[#c9a96e]/70 mb-2">{T('收款方式', '收款方式', 'HOW TO PAY YOU')}</div>
-            <input value={payout} onChange={(e) => setPayout(e.target.value)} placeholder={T('比如:PayPal 邮箱', '例如:PayPal 信箱', 'e.g. PayPal: you@email.com')} className={inp} />
+            <input value={payout} onChange={(e) => setPayout(e.target.value)} placeholder={T('比如:PayPal 邮箱,或 Wise:户名 / 银行 / 账号 / SWIFT', '例如:PayPal 信箱,或 Wise:戶名 / 銀行 / 帳號 / SWIFT', 'e.g. PayPal: you@email.com, or Wise: name / bank / account / SWIFT')} className={inp} />
             <button disabled={busy} onClick={savePayout} className="mt-3 px-4 py-2 rounded-lg border border-white/15 text-[13.5px]">{T('保存', '儲存', 'Save')}</button>
           </Card>
         </>)}

@@ -47,13 +47,20 @@ export async function POST(req: Request) {
   const admin = createAdminClient();
   const out = [];
   for (const e of emails) {
-    const u = await findUser(admin, e);
-    if (!u) { out.push({ email: e, ok: false, reason: 'not_found' }); continue; }
+    let u = await findUser(admin, e);
+    let pre = false;
+    if (!u) {
+      // 还没注册:先替他建好账号(已验证邮箱,不发任何邮件)。他以后用这个邮箱的验证码或同邮箱的 Google 登录,进的就是这个账号,会员已经在了
+      const { data: c, error: ce } = await admin.auth.admin.createUser({ email: e, email_confirm: true });
+      if (ce || !c?.user) { out.push({ email: e, ok: false, reason: 'not_found' }); continue; }
+      u = { id: c.user.id, email: e }; pre = true;
+      try { await admin.from('users').upsert({ id: c.user.id, email: e }, { onConflict: 'id' }); } catch {}
+    }
     const { data: p } = await admin.from('profiles').select('member_until').eq('user_id', u.id).maybeSingle();
     const base = p?.member_until && new Date(p.member_until) > new Date() ? new Date(p.member_until) : new Date();
     const until = new Date(base.getTime() + days * 86400000).toISOString();
     const { error } = await admin.from('profiles').upsert({ user_id: u.id, member_until: until }, { onConflict: 'user_id' });
-    out.push(error ? { email: e, ok: false, reason: error.message } : { email: e, ok: true, member_until: until });
+    out.push(error ? { email: e, ok: false, reason: error.message } : { email: e, ok: true, member_until: until, pre_created: pre });
   }
   return NextResponse.json({ ok: true, results: out });
 }

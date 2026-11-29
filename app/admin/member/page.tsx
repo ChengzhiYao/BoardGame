@@ -32,7 +32,7 @@ export default function MemberAdmin() {
     setBusy(false);
     if (!r.ok) { setMsg(r.status === 403 ? '需要用站长账号登录谜夜' : (d.error || '失败')); return; }
     const bad = (d.results || []).filter((x: any) => !x.ok);
-    setMsg(bad.length ? `有 ${bad.length} 个没开成:${bad.map((x: any) => `${x.email}(${x.reason === 'not_found' ? '还没注册' : x.reason})`).join('、')}` : '已开通');
+    setMsg(bad.length ? `有 ${bad.length} 个没开成:${bad.map((x: any) => `${x.email}(${x.reason === 'not_found' ? '还没注册' : x.reason})`).join('、')}` : (() => { const pre = (d.results || []).filter((x: any) => x.pre_created).map((x: any) => x.email); return pre.length ? `已开通(${pre.join('、')} 还没注册,已替他建好账号;他用这个邮箱登录就有会员)` : '已开通'; })());
     check();
   }
 

@@ -1,6 +1,7 @@
 'use client';
 // 聊天窗口(私聊 / 大厅公共频道共用)。手机上是全屏的聊天页(像微信/iMessage):顶栏、按发送人分组的气泡、
 // 时间分隔、跟着键盘走的输入框;电脑上嵌在侧边面板里。
+import { STICKER_GROUPS, ALL_STICKERS, stickerOf, stickerSrc, stickerToken } from '@/lib/stickers';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FrameAvatar, LvTag } from '@/components/Progress';
@@ -31,6 +32,7 @@ export default function ChatView(props: {
   text: string; setText: (s: string) => void; send: () => void;
   hint?: ReactNode; disabled?: boolean; footer?: ReactNode; placeholder?: string; maxLen?: number;
   onAvatar?: (m: ChatMsg) => void; onMsgMenu?: (m: ChatMsg) => ReactNode | null;
+  stickers?: string[]; onSticker?: (token: string) => void; // 已解锁的贴纸(组/序号)和发贴纸
 }) {
   const { full, en, msgs } = props;
   const L = (zh: string, e: string) => (en ? e : zh);
@@ -40,6 +42,8 @@ export default function ChatView(props: {
   const [newCount, setNewCount] = useState(0);
   const [vh, setVh] = useState<number | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [stOpen, setStOpen] = useState(false);
+  const [stTab, setStTab] = useState(STICKER_GROUPS[0].id);
   const lastLen = useRef(0);
 
   // 手机全屏时:高度跟着可见区域走(键盘弹出时输入框不会被挡住)
@@ -82,6 +86,7 @@ export default function ChatView(props: {
     const menu = props.onMsgMenu && menuFor === key ? props.onMsgMenu(m) : null;
     // 聊天气泡:自己的用我选的,别人的用 TA 选的(大厅里每条消息自带,私信用对方资料里的)
     const bub = m.bubble || (m.mine ? props.me?.bubble : props.peer?.bubble) || null;
+    const st = stickerOf(m.text);
     rows.push(
       <div key={key} className={`flex items-end gap-2 ${m.mine ? 'justify-end' : 'justify-start'} ${sameSender ? 'mt-0.5' : 'mt-2.5'}`}>
         {others && (props.showSender || props.peer) && (lastOfGroup
@@ -89,14 +94,20 @@ export default function ChatView(props: {
           : <span className="w-[30px] shrink-0" />)}
         <div className={`max-w-[78%] flex flex-col ${m.mine ? 'items-end' : 'items-start'}`}>
           {others && props.showSender && !sameSender && <div className="text-[11px] text-parchment/45 mb-0.5 px-1 truncate max-w-full">{m.name}<LvTag lv={m.level} /></div>}
-          <div
+          {st ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={stickerSrc(st.group, st.i)} alt={en ? st.item.en : st.item.zh} title={en ? st.item.en : st.item.zh}
+              onContextMenu={props.onMsgMenu ? (e) => { e.preventDefault(); setMenuFor(menuFor === key ? null : key); } : undefined}
+              onClick={props.onMsgMenu ? () => setMenuFor(menuFor === key ? null : key) : undefined}
+              className={`w-[120px] h-[120px] select-none ${m.pending ? 'opacity-60' : ''} ${m.failed ? 'ring-1 ring-red-500/70 rounded-xl' : ''}`} draggable={false} />
+          ) : (<div
             onContextMenu={props.onMsgMenu ? (e) => { e.preventDefault(); setMenuFor(menuFor === key ? null : key); } : undefined}
             onClick={props.onMsgMenu ? () => setMenuFor(menuFor === key ? null : key) : undefined}
             className={`px-3.5 py-2 text-[15px] leading-[1.45] whitespace-pre-wrap break-words rounded-[20px] ${m.mine ? (lastOfGroup ? 'rounded-br-[6px]' : '') : (lastOfGroup ? 'rounded-bl-[6px]' : '')} ${bub
               ? `bb bb-${bub}`
               : m.mine ? 'bg-[#8e2a2a] text-[#fbefe6]' : 'bg-[#22232a] text-parchment'} ${m.pending ? 'opacity-60' : ''} ${m.failed ? 'ring-1 ring-red-500/70' : ''}`}>
             {m.text}
-          </div>
+          </div>)}
           {m.failed && <div className="text-[11px] text-red-400/80 mt-0.5 px-1">{L('没发出去', 'Not sent')}</div>}
           {menu && <div className="mt-1 flex gap-1.5">{menu}</div>}
         </div>
@@ -139,7 +150,35 @@ export default function ChatView(props: {
       {/* 输入框 */}
       <div className={`px-2.5 pt-2 ${full ? 'pb-[max(10px,env(safe-area-inset-bottom))]' : 'pb-2'} shrink-0`}>
         {props.disabled ? <div className="px-2 py-2 text-[12.5px] text-parchment/60">{props.footer}</div> : (
+          <>
+          {stOpen && props.onSticker && (
+            <div className="mb-2 rounded-2xl bg-[#18191f] border border-white/[0.08] p-2">
+              <div className="flex gap-1.5 mb-2">
+                {STICKER_GROUPS.map((g) => { const n = (props.stickers || []).filter((k) => k.startsWith(g.id + '/')).length; return (
+                  <button key={g.id} onClick={() => setStTab(g.id)} className={`flex items-center gap-1 px-2 py-1 rounded-full text-[12px] ${stTab === g.id ? 'bg-white/10 text-parchment' : 'text-parchment/50'}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={stickerSrc(g.id, 0)} alt="" className="w-5 h-5" />{en ? g.en : g.zh}<span className="text-parchment/35">{n}</span>
+                  </button>); })}
+              </div>
+              <div className="grid grid-cols-5 sm:grid-cols-6 gap-1 max-h-56 overflow-y-auto">
+                {STICKER_GROUPS.find((g) => g.id === stTab)!.items.map((it, i) => { const ok = (props.stickers || []).includes(`${stTab}/${i}`); return (
+                  <button key={i} disabled={!ok} onClick={() => { props.onSticker!(stickerToken(stTab, i)); setStOpen(false); }} title={en ? it.en : it.zh}
+                    className={`relative aspect-square rounded-xl p-0.5 ${ok ? 'hover:bg-white/[0.06] active:scale-95' : 'opacity-25'}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={stickerSrc(stTab, i)} alt={en ? it.en : it.zh} className="w-full h-full" loading="lazy" />
+                    {!ok && <span className="absolute inset-0 flex items-center justify-center text-[14px]">🔒</span>}
+                  </button>); })}
+              </div>
+              <div className="text-[11px] text-parchment/40 mt-1.5 px-1">{L(`已解锁 ${(props.stickers || []).length} / ${ALL_STICKERS.length} · 每日签到解锁更多`, `${(props.stickers || []).length} / ${ALL_STICKERS.length} unlocked · check in daily for more`)}</div>
+            </div>
+          )}
           <div className="flex items-end gap-2">
+            {props.onSticker && (
+              <button onClick={() => setStOpen((v) => !v)} aria-label={L('贴纸', 'Stickers')}
+                className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 border ${stOpen ? 'bg-[#c9a96e]/20 border-[#c9a96e]/50 text-[#e6c76e]' : 'bg-[#1c1d23] border-white/[0.09] text-parchment/70'}`}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M15.5 3H8a5 5 0 0 0-5 5v8a5 5 0 0 0 5 5h5l8-8V8.5" /><path d="M21 13h-4a4 4 0 0 0-4 4v4" /><path d="M8.5 10h.01M14.5 10h.01" /><path d="M8.5 14.5c1 .8 2.3 1 3.5.6" /></svg>
+              </button>
+            )}
             <div className="flex-1 min-w-0 rounded-[22px] bg-[#1c1d23] border border-white/[0.09] focus-within:border-[#c9a96e]/50 px-3.5 py-2">
               <textarea ref={taRef} rows={1} value={props.text} maxLength={props.maxLen || 1000}
                 onChange={(e) => props.setText(e.target.value)}
@@ -152,6 +191,7 @@ export default function ChatView(props: {
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></svg>
             </button>
           </div>
+          </>
         )}
       </div>
     </div>

@@ -158,7 +158,7 @@ export default function FriendDock() {
       if (!on) return;
       if (d && d.loggedIn && d.email) {
         const wl = !!d.whitelisted;
-        setMe({ uid: d.email, userId: d.userId, name: String(d.email).split('@')[0], email: d.email, whitelisted: wl, avatar: d.avatarUrl || null, frame: d.frame || null, bubble: d.bubble || null } as any);
+        setMe({ uid: d.email, userId: d.userId, name: String(d.email).split('@')[0], email: d.email, whitelisted: wl, avatar: d.avatarUrl || null, frame: d.frame || null, bubble: d.bubble || null, stickers: d.stickers || [] } as any);
         setTab(wl ? 'friends' : 'online');
         if (wl) {
           try { const k = 'mn_announce_at'; const last = Number(localStorage.getItem(k) || 0); if (Date.now() - last > 600000) { localStorage.setItem(k, String(Date.now())); fetch('/api/announce-online', { method: 'POST' }).catch(() => {}); } } catch {}
@@ -301,12 +301,12 @@ export default function FriendDock() {
     try { const r = await fetch('/api/dm?with=' + encodeURIComponent(userId)); const d = await r.json(); setThread((prev) => ({ ...prev, [userId]: d.messages || [] })); } catch {}
   }
   async function loadInbox() { try { const r = await fetch('/api/dm/inbox'); const d = await r.json(); setInbox(d.threads || []); } catch {} }
-  async function sendDbDm(userId: string) {
-    const t = dmText.trim(); if (!t || dmSending.current) return;
-    dmSending.current = true; setDmText('');
+  async function sendDbDm(userId: string, raw?: string) {
+    const t = (raw ?? dmText).trim(); if (!t || dmSending.current) return;
+    dmSending.current = true; if (raw === undefined) setDmText('');
     const r = await fetch('/api/dm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ toUserId: userId, text: t }) }).catch(() => null);
     if (r && r.ok) { setThread((prev) => ({ ...prev, [userId]: [...(prev[userId] || []), { text: t, ts: Date.now(), mine: true }] })); loadInbox(); try { lChan.current?.send({ type: 'broadcast', event: 'dm-ping', payload: { to: userId, from: me?.userId, ts: Date.now() } }); } catch {} fetch('/api/linger/dm-reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ toUserId: userId }) }).then((x) => x.json()).then((d) => { if (d?.replies) { loadThread(userId); loadInbox(); } }).catch(() => {}); }
-    else { setDmText(t); if (r && r.status === 403) setThreadGated(true); }
+    else { if (raw === undefined) setDmText(t); if (r && r.status === 403) setThreadGated(true); }
     dmSending.current = false;
   }
   function showTip(t: string) { setTip(t); setTimeout(() => setTip(''), 2400); }
@@ -346,7 +346,7 @@ export default function FriendDock() {
     try { lChan.current?.send({ type: 'broadcast', event: 'knock-reply', payload: { toUid: k.fromUid, ok, roomId: k.roomId, reason } }); } catch {}
     setKnockBusy(false); setKnockIn(null);
   }
-  function sendDm() { const t = dmText.trim(); if (!t || !lChan.current || !me || !peer) return; const _pid = peer.userId; const _isFriend = !!_pid && graph.friends.some((f) => f.id === _pid); const _gated = !!me.email && me.email !== HIDDEN && !!_pid && !_isFriend; const _sent = (dms[peer.uid]?.msgs || []).filter((m) => m.mine).length; if (_gated && _sent >= 1) return; lChan.current.send({ type: 'broadcast', event: 'dm', payload: { to: peer.uid, from: me.uid, fromName: me.name, text: t, ts: Date.now() } }); setDms((prev) => { const c = prev[peer.uid] || { name: peer.name, msgs: [] }; return { ...prev, [peer.uid]: { name: c.name, msgs: [...c.msgs.slice(-59), { text: t, ts: Date.now(), mine: true }] } }; }); setDmText(''); }
+  function sendDm(raw?: string) { const t = (raw ?? dmText).trim(); if (!t || !lChan.current || !me || !peer) return; const _pid = peer.userId; const _isFriend = !!_pid && graph.friends.some((f) => f.id === _pid); const _gated = !!me.email && me.email !== HIDDEN && !!_pid && !_isFriend; const _sent = (dms[peer.uid]?.msgs || []).filter((m) => m.mine).length; if (_gated && _sent >= 1) return; lChan.current.send({ type: 'broadcast', event: 'dm', payload: { to: peer.uid, from: me.uid, fromName: me.name, text: t, ts: Date.now() } }); setDms((prev) => { const c = prev[peer.uid] || { name: peer.name, msgs: [] }; return { ...prev, [peer.uid]: { name: c.name, msgs: [...c.msgs.slice(-59), { text: t, ts: Date.now(), mine: true }] } }; }); if (raw === undefined) setDmText(''); }
 
   async function loadChangelog() { try { const r = await fetch('/api/changelog'); const d = await r.json(); setChangelog(d.entries || []); setClAdmin(!!d.isAdmin); } catch {} }
   async function createCl() { if (!clTitle.trim() && !clBody.trim()) return; await fetch('/api/changelog', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: clTitle, body: clBody }) }).catch(() => {}); setClTitle(''); setClBody(''); setClForm(false); loadChangelog(); }
@@ -374,16 +374,16 @@ export default function FriendDock() {
     } catch {}
   }
   useEffect(() => { if (!lobbyOn) return; if (!lobby.loaded) lobbyAt.current = ''; loadLobby(!lobby.loaded); const t = setInterval(() => loadLobby(false), 4000); return () => clearInterval(t); }, [lobbyOn]); // eslint-disable-line react-hooks/exhaustive-deps
-  async function sendLobby() {
-    const t = lobbyText.trim(); if (!t) return;
-    const tmp = 'tmp' + Date.now(); setLobbyText('');
+  async function sendLobby(raw?: string) {
+    const t = (raw ?? lobbyText).trim(); if (!t) return;
+    const tmp = 'tmp' + Date.now(); if (raw === undefined) setLobbyText('');
     setLobby((L0) => ({ ...L0, msgs: [...L0.msgs, { id: tmp, text: t, ts: Date.now(), mine: true, name: me?.name, avatar: me?.avatar, frame: (me as any)?.frame, bubble: (me as any)?.bubble, userId: me?.userId, pending: true } as any] }));
     try {
       const r = await fetch('/api/group-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: 'public', text: t }) });
       const d = await r.json().catch(() => ({}));
       if (!d.ok) {
         setLobby((L0) => ({ ...L0, msgs: L0.msgs.map((m) => (m.id === tmp ? { ...m, pending: false, failed: true } : m)) }));
-        const why: Record<string, string> = { login: L('登录后才能在大厅说话', 'Log in to chat in the lobby'), slow: L('说得太快了,歇几秒', 'Slow down a little'), rate: L('10 分钟内说得太多了,一会儿再来', 'Too many messages — try again in a bit'), link: L('大厅里不能发外部链接', 'No outside links in the lobby'), blocked: L('这条消息没通过审核', "That message wasn't allowed"), muted: L('你暂时被禁言了', 'You are muted for now') };
+        const why: Record<string, string> = { login: L('登录后才能在大厅说话', 'Log in to chat in the lobby'), slow: L('说得太快了,歇几秒', 'Slow down a little'), rate: L('10 分钟内说得太多了,一会儿再来', 'Too many messages — try again in a bit'), sticker: L('这个贴纸还没解锁', "You haven't unlocked that sticker"), link: L('大厅里不能发外部链接', 'No outside links in the lobby'), blocked: L('这条消息没通过审核', "That message wasn't allowed"), muted: L('你暂时被禁言了', 'You are muted for now') };
         setTip(why[d.reason] || L('没发出去,再试一次', 'Not sent — try again')); setTimeout(() => setTip(''), 3000);
       } else loadLobby(false);
     } catch { setLobby((L0) => ({ ...L0, msgs: L0.msgs.map((m) => (m.id === tmp ? { ...m, pending: false, failed: true } : m)) })); }
@@ -686,6 +686,7 @@ export default function FriendDock() {
                 right={gated ? addBtn : pid ? <button onClick={() => openProfile(pid)} className="text-[12px] px-2.5 py-1 rounded-full bg-white/[0.06] text-parchment/70">{L('资料', 'Profile')}</button> : undefined}
                 onBack={() => setPeer(null)}
                 msgs={msgs} text={dmText} setText={setDmText} send={() => (dbMode ? sendDbDm(pid!) : sendDm())}
+                stickers={(me as any)?.stickers || []} onSticker={me?.userId ? (tk) => (dbMode ? sendDbDm(pid!, tk) : sendDm(tk)) : undefined}
                 empty={dbMode ? L(`给 ${peer.name} 发消息,对方离线也能收到`, `Message ${peer.name} — delivered even if they're offline`) : L(`和 ${peer.name} 私聊`, `Chat with ${peer.name}`)}
                 hint={gated ? L('你们还不是好友,只能先发 1 条 · 互相加好友后就能继续聊', 'Not friends yet — you can send 1 message. Add each other to keep chatting') : undefined}
                 disabled={blocked}
@@ -700,7 +701,8 @@ export default function FriendDock() {
               onBack={isDesktop ? undefined : () => { setTab('online'); setOpen(false); }}
               msgs={lobby.msgs} showSender me={me ? { avatar: me.avatar, name: me.name, frame: (me as any).frame, bubble: (me as any).bubble } : null}
               empty={lobby.loaded ? L('大厅还很安静,打个招呼吧 —— 约人开局、聊刚才那局、找队友都行', "It's quiet here — say hi, find players, or talk about your last game") : L('加载中…', 'Loading…')}
-              text={lobbyText} setText={setLobbyText} send={sendLobby} maxLen={300}
+              text={lobbyText} setText={setLobbyText} send={() => sendLobby()} maxLen={300}
+              stickers={(me as any)?.stickers || []} onSticker={lobby.canPost ? (tk) => sendLobby(tk) : undefined}
               placeholder={L('在大厅说点什么…', 'Say something to everyone…')}
               hint={L('大厅所有人都能看到 · 友善一点 · 不能发外链', 'Everyone can see this · be kind · no outside links')}
               disabled={lobby.loaded && !lobby.canPost}

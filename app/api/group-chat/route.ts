@@ -1,6 +1,8 @@
 // 频道群聊持久化。频道:'whitelist'(白名单好友群聊,仅白名单可读写);'public'(大厅公共频道:谁都能看,登录后能说话)。
 // 公共频道的规矩:每条最多 300 字;3 秒内只能发 1 条、10 分钟最多 20 条;不能发外链;发之前过一遍内容审核;
 // 站长可以删消息、禁言。
+import { stickerAllowed } from '@/lib/stickerAccess';
+import { stickerOf } from '@/lib/stickers';
 import { getBubbles } from '@/lib/bubbleStore';
 import { NextResponse } from 'next/server';
 import { createServerClient, createAdminClient } from '@/lib/supabase/server';
@@ -72,6 +74,8 @@ export async function POST(req: Request) {
 
   const text = String(body?.text || '').replace(/\s+/g, ' ').trim().slice(0, channel === 'public' ? 300 : 1000);
   if (!text) return NextResponse.json({ ok: false, reason: 'empty' }, { status: 400 });
+  const isSticker = !!stickerOf(text);
+  if (!(await stickerAllowed(admin, user.id, user.email, text))) return NextResponse.json({ ok: false, reason: 'sticker' }, { status: 403 });
   const { data: me } = await admin.from('users').select('display_name').eq('id', user.id).maybeSingle();
   const name = String(me?.display_name || String(user.email).split('@')[0]).slice(0, 30);
 
@@ -81,7 +85,7 @@ export async function POST(req: Request) {
     if ((recent || []).length && Date.now() - new Date(recent![0].created_at).getTime() < 3000) return NextResponse.json({ ok: false, reason: 'slow' }, { status: 429 });
     if ((recent || []).length >= 20) return NextResponse.json({ ok: false, reason: 'rate' }, { status: 429 });
     if (LINK_RE.test(text.replace(/mystnight\.com/gi, ''))) return NextResponse.json({ ok: false, reason: 'link' }, { status: 400 });
-    if (BAD_RE.test(text) || !(await moderate(text))) return NextResponse.json({ ok: false, reason: 'blocked' }, { status: 400 });
+    if (!isSticker && (BAD_RE.test(text) || !(await moderate(text)))) return NextResponse.json({ ok: false, reason: 'blocked' }, { status: 400 });
   }
   const { data: row, error } = await admin.from('group_messages').insert({ channel, from_user: user.id, from_name: name, text }).select('id, created_at').single();
   if (error) return NextResponse.json({ ok: false, reason: 'db', detail: error.message }, { status: 500 });

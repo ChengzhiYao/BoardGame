@@ -1,6 +1,7 @@
 // 玩家成长:经验和等级、每日打卡奖励、专属头像框。
 // 经验全部从真实玩过的东西算出来(局数、猜中的汤、每日一汤、结局、听完的故事、打卡、分享),不能刷。
 
+import { ALL_STICKERS, STICKERS_PER_NODE } from '@/lib/stickers';
 export type ProgStats = {
   played: number; soupSolved: number; dailyPlayed: number; cocEndings: number; jbsDone: number; botcDone: number;
   listens: number; checkins: number; shares: number; bestCheckinStreak: number; bestMonth?: number; monthXp?: number;
@@ -63,27 +64,31 @@ export const OWNER_BGS = ['aurora', 'pumpkin', 'meteor', 'harbor', 'ufo', 'grave
 // 聊天气泡:插在大奖之间的第 3、7、13、17、23、27 次(一轮 6 个),按 CHECKIN_BUBBLES 的顺序一个个解锁;全拿完以后那一格改成 +15 经验
 export const CHECKIN_BUBBLES = ['pumpkin', 'neon', 'ufo', 'aurora', 'rift', 'graveyard', 'eclipse', 'meteor', 'harbor', 'startrail'];
 export const BUBBLE_NODES = [3, 7, 13, 17, 23, 27];
-export type NodeKind = 'xp' | 'frame' | 'bg' | 'light' | 'game' | 'bubble';
+// 贴纸:剩下空着的第 1、9、11、19、21、29 次,每次解锁 4 个(顺序见 lib/stickers 的 ALL_STICKERS);全拿完以后那一格改成 +10 经验
+export const STICKER_NODES = [1, 9, 11, 19, 21, 29];
+export type NodeKind = 'xp' | 'frame' | 'bg' | 'light' | 'game' | 'bubble' | 'sticker';
 export type Node = { n: number; big: boolean; kind: NodeKind; xp?: number; count?: number };
 export const ROUND_NODES: Node[] = [];
 for (let n = 1; n <= ROUND; n++) {
   if (n % 5 === 0) ROUND_NODES.push({ n, big: true, kind: n === 30 ? 'game' : n === 15 ? 'light' : n === 5 || n === 20 ? 'frame' : 'bg', count: n === 15 ? 2 : n === 30 ? 1 : undefined, xp: n === 15 || n === 30 ? 50 : undefined });
   else if (BUBBLE_NODES.includes(n)) ROUND_NODES.push({ n, big: false, kind: 'bubble' });
+  else if (STICKER_NODES.includes(n)) ROUND_NODES.push({ n, big: false, kind: 'sticker', count: STICKERS_PER_NODE });
   else if (n % 2 === 0) ROUND_NODES.push({ n, big: false, kind: 'xp', xp: 10 + Math.floor(n / 6) * 5 });
 }
 export const posOf = (k: number) => (k <= 0 ? 0 : ((k - 1) % ROUND) + 1);
 export const nodeAt = (pos: number) => ROUND_NODES.find((x) => x.n === pos);
 // 累计签到 total 次时:已经拿到几个框 / 几个背景 / 签到经验总共多少
 export function checkinLoot(total: number) {
-  let frames = 0, bgs = 0, bubbles = 0, xp = 0;
+  let frames = 0, bgs = 0, bubbles = 0, stickers = 0, xp = 0;
   for (let k = 1; k <= total; k++) {
     const nd = nodeAt(posOf(k)); if (!nd) continue;
     if (nd.xp) xp += nd.xp;
     if (nd.kind === 'frame') { if (frames < CHECKIN_FRAMES.length) frames++; else xp += 60; }
     if (nd.kind === 'bg') { if (bgs < CHECKIN_BGS.length) bgs++; else xp += 60; }
     if (nd.kind === 'bubble') { if (bubbles < CHECKIN_BUBBLES.length) bubbles++; else xp += 15; }
+    if (nd.kind === 'sticker') { if (stickers < ALL_STICKERS.length) stickers = Math.min(ALL_STICKERS.length, stickers + STICKERS_PER_NODE); else xp += 10; }
   }
-  return { frames: CHECKIN_FRAMES.slice(0, frames), bgs: CHECKIN_BGS.slice(0, bgs), bubbles: CHECKIN_BUBBLES.slice(0, bubbles), xp };
+  return { frames: CHECKIN_FRAMES.slice(0, frames), bgs: CHECKIN_BGS.slice(0, bgs), bubbles: CHECKIN_BUBBLES.slice(0, bubbles), stickers: ALL_STICKERS.slice(0, stickers), xp };
 }
 // 第 k 次签到时这一格具体给什么(日历上展示用)
 export function rewardAt(k: number): { kind: NodeKind; big: boolean; xp?: number; count?: number; id?: string } | null {
@@ -92,6 +97,10 @@ export function rewardAt(k: number): { kind: NodeKind; big: boolean; xp?: number
     const before = checkinLoot(k - 1); const list = nd.kind === 'frame' ? CHECKIN_FRAMES : CHECKIN_BGS;
     const got = nd.kind === 'frame' ? before.frames.length : before.bgs.length;
     return got < list.length ? { kind: nd.kind, big: true, id: list[got] } : { kind: 'xp', big: true, xp: 60 };
+  }
+  if (nd.kind === 'sticker') {
+    const got = checkinLoot(k - 1).stickers.length;
+    return got < ALL_STICKERS.length ? { kind: 'sticker', big: false, id: ALL_STICKERS[got], count: Math.min(STICKERS_PER_NODE, ALL_STICKERS.length - got) } : { kind: 'xp', big: false, xp: 10 };
   }
   if (nd.kind === 'bubble') {
     const got = checkinLoot(k - 1).bubbles.length;

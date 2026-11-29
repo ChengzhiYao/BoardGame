@@ -112,6 +112,8 @@ function Reward({ r, big }: { r: any; big?: boolean }) {
   if (!r) { icon = <CoinIcon size={sz} />; txt = '+5'; }
   else if (r.kind === 'frame') { icon = <span className="rounded-full p-[3px] block" style={{ width: sz, height: sz, background: r.css }}><span className="block w-full h-full rounded-full bg-[#14151a]" /></span>; txt = r.short; }
   else if (r.kind === 'bg') { icon = <span className="rounded-[5px] block border border-white/30" style={{ width: big ? 40 : sz * 1.4, height: big ? 26 : sz, background: r.css }} />; txt = r.short; }
+  // eslint-disable-next-line @next/next/no-img-element
+  else if (r.kind === 'sticker') { icon = r.src ? <img src={r.src} alt="" className="block" style={{ width: big ? 30 : 24, height: big ? 30 : 24 }} /> : <CoinIcon size={sz} />; txt = r.short; }
   else if (r.kind === 'bubble') { icon = <span className={`bb bb-${r.id} block rounded-[9px] rounded-bl-[3px]`} style={{ width: big ? 34 : 26, height: big ? 20 : 16 }} />; txt = r.short; }
   else if (r.kind === 'light' || r.kind === 'game') { icon = <TicketIcon size={sz} />; txt = r.short; }
   else { icon = r.big ? <ChestIcon size={sz} /> : <CoinIcon size={sz} />; txt = `+${r.xp}`; }
@@ -151,7 +153,7 @@ export function CheckinCard({ en, onDone, data, setData }: { en: boolean; onDone
     setBusy(false);
   }
   const map: Record<number, any> = {}; for (const nd of d.nodes || []) map[nd.n] = nd;
-  const short = (r: any) => !r ? null : { ...r, short: r.kind === 'frame' ? L('头像框', 'Frame') : r.kind === 'bg' ? (en ? 'Backdrop' : (r.name || '背景')) : r.kind === 'bubble' ? (en ? 'Bubble' : (r.name || '气泡')) : r.kind === 'light' ? L(`海龟汤×${r.count}`, `Soup×${r.count}`) : r.kind === 'game' ? L('豪华局', 'Premium') : '' };
+  const short = (r: any) => !r ? null : { ...r, short: r.kind === 'frame' ? L('头像框', 'Frame') : r.kind === 'bg' ? (en ? 'Backdrop' : (r.name || '背景')) : r.kind === 'bubble' ? (en ? 'Bubble' : (r.name || '气泡')) : r.kind === 'sticker' ? L(`贴纸×${r.count}`, `Sticker×${r.count}`) : r.kind === 'light' ? L(`海龟汤×${r.count}`, `Soup×${r.count}`) : r.kind === 'game' ? L('豪华局', 'Premium') : '' };
   const todayN = d.checkedToday ? d.inRound : d.inRound + 1;
   const nb = d.nextBig; const now = new Date();
   return (
@@ -172,7 +174,7 @@ export function CheckinCard({ en, onDone, data, setData }: { en: boolean; onDone
       <div className="px-3 pt-3 pb-3.5">
         {pop && (
           <div className="mb-2.5 rounded-lg border border-[#c9a96e]/40 bg-[#1a1610] px-3 py-2 text-[13px] text-[#f3e8cf] text-center">
-            {pop.err ? (en ? pop.en : pop.zh) : <>{L('已落印 · 获得 ', 'Signed · got ')}<b className="text-[#e6c76e]">{en ? pop.en : pop.zh}</b>{pop.kind === 'frame' || pop.kind === 'bg' ? L(' · 去「我的」换上', ' · equip it in Me') : ''}</>}
+            {pop.err ? (en ? pop.en : pop.zh) : <>{L('已落印 · 获得 ', 'Signed · got ')}<b className="text-[#e6c76e]">{en ? pop.en : pop.zh}</b>{pop.kind === 'frame' || pop.kind === 'bg' || pop.kind === 'bubble' ? L(' · 去「我的」换上', ' · equip it in Me') : pop.kind === 'sticker' ? L(' · 去大厅或私信里发', ' · send them in chat') : ''}</>}
           </div>
         )}
         <div className="grid grid-cols-5 gap-1.5">

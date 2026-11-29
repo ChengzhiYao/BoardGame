@@ -1,4 +1,5 @@
 // 当前账号的开房额度状态（给收费页 / 落地页用）。走 getEntitlement，确保一次性免费额度在登录看首页时就发放。
+import { myStickers } from '@/lib/stickerAccess';
 import { getBubble } from '@/lib/bubbleStore';
 import { NextResponse } from 'next/server';
 import { createServerClient, createAdminClient } from '@/lib/supabase/server';
@@ -40,5 +41,5 @@ export async function GET(req: Request) {
     if (!displayName && gname) { up.display_name = String(gname).slice(0, 40); displayName = up.display_name; }
     if (Object.keys(up).length) admin.from('users').update(up).eq('id', user.id).then(() => {}, () => {});
   } catch {}
-  return NextResponse.json({ loggedIn: true, userId: user.id, email: ent.email, whitelisted: ent.whitelisted, member: ent.member, credits: ent.credits, freeSecondsUsed: ent.freeSecondsUsed, freeSecondsLimit: ent.freeSecondsLimit, memberPremiumUsed: ent.memberPremiumUsed, memberPremiumLimit: ent.memberPremiumLimit, partyUntil: ent.partyUntil, customCredits: (await admin.from('profiles').select('custom_credits').eq('user_id', user.id).maybeSingle()).data?.custom_credits || 0, displayName, bio: prof?.bio || null, avatarUrl, frame: (prof as any)?.frame || null, bubble: await getBubble(admin, user.id) });
+  return NextResponse.json({ loggedIn: true, userId: user.id, email: ent.email, whitelisted: ent.whitelisted, member: ent.member, credits: ent.credits, freeSecondsUsed: ent.freeSecondsUsed, freeSecondsLimit: ent.freeSecondsLimit, memberPremiumUsed: ent.memberPremiumUsed, memberPremiumLimit: ent.memberPremiumLimit, partyUntil: ent.partyUntil, customCredits: (await admin.from('profiles').select('custom_credits').eq('user_id', user.id).maybeSingle()).data?.custom_credits || 0, displayName, bio: prof?.bio || null, avatarUrl, frame: (prof as any)?.frame || null, bubble: await getBubble(admin, user.id), stickers: await myStickers(admin, user.id, user.email) });
 }

@@ -1,5 +1,7 @@
 // 持久化私信：GET ?with=<userId> 取与某人的历史并标记已读；POST {toUserId,text} 发送。
 // 非好友：从我发给对方的消息累计 ≤1 条，互相加好友后解除。hattie 不参与公共私信。
+import { stickerAllowed } from '@/lib/stickerAccess';
+import { stickerPreview } from '@/lib/stickers';
 import { mailFetch } from '@/lib/mail';
 import { NextResponse } from 'next/server';
 import { createServerClient, createAdminClient } from '@/lib/supabase/server';
@@ -45,6 +47,7 @@ export async function POST(req: Request) {
   let body: any = {}; try { body = await req.json(); } catch {}
   const toUserId = body?.toUserId; const text = (body?.text || '').toString().trim().slice(0, 1000);
   if (!toUserId || typeof toUserId !== 'string' || !text || toUserId === user.id) return NextResponse.json({ ok: false, reason: 'bad' }, { status: 400 });
+  if (!(await stickerAllowed(createAdminClient(), user.id, user.email, text))) return NextResponse.json({ ok: false, reason: 'sticker' }, { status: 403 });
   const admin = createAdminClient();
   const mine = await ownCompanion(admin, user.id, toUserId);
   if ((user.is_anonymous || !user.email) && !mine) return NextResponse.json({ ok: false, reason: 'login' }, { status: 401 });
@@ -71,7 +74,7 @@ export async function POST(req: Request) {
         const from = process.env.NOTIFY_FROM || 'MystNight <onboarding@resend.dev>';
         const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mystnight.com';
         const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const snippet = esc(text.slice(0, 300));
+        const snippet = esc(stickerPreview(text).slice(0, 300));
         const html = `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;color:#1a1a1a">
           <h2 style="font-weight:600">💬 ${esc(fromName)} 在 MystNight 给你发了私信</h2>
           <blockquote style="border-left:3px solid #7a1f1f;margin:14px 0;padding:6px 14px;color:#333;background:#faf7f2">${snippet}</blockquote>

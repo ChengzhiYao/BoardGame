@@ -261,7 +261,7 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
 
   return (
     <main className="h-[100svh] flex flex-col overflow-hidden relative">
-      <FogIntro roomId={props.room.id} show={messages.some(isFreshSurface)} />
+      <FogIntro roomId={props.room.id} show={messages.some(isFreshSurface)} tier={messages.find(isFreshSurface)?.payload?.fog} />
       {/* 氛围：离真相越近，四周越暗、越红，最后会慢慢“呼吸” */}
       <div aria-hidden className={`pointer-events-none fixed inset-0 -z-10 transition-[background] duration-[2500ms] ${heat >= 85 && !ended ? 'mn-breathe' : ''}`}
         style={{ background: `radial-gradient(120% 90% at 50% 35%, rgba(12,13,16,0) 30%, rgba(${Math.round(12 + heat * 0.9)},${Math.round(13 - heat * 0.05)},16,${0.55 + heat / 400}) 100%), #0c0d10` }} />

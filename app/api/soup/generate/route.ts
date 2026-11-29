@@ -9,6 +9,14 @@ import { langDirective } from '@/lib/i18n';
 
 export const maxDuration = 60;
 
+// 开场雾的档次:1 普通灰雾 / 2 黑雾 / 3 血雾(带音效和故障效果)
+function fogTier(difficulty: any, horror: any): 1 | 2 | 3 {
+  const d = String(difficulty || ''); const h = Number(horror) || 0;
+  if (/地狱|hell/i.test(d) || h >= 3) return 3;
+  if (/困难|hard/i.test(d) || h >= 2) return 2;
+  return 1;
+}
+
 export async function POST(req: Request) {
   const supabase = createServerClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -91,7 +99,7 @@ export async function POST(req: Request) {
     await admin.from('messages').insert({
       room_id: roomId, sender_type: 'kp', turn_no: 0,
       content: data.surface,
-      payload: { type: 'soup_surface', audio: data.surface_audio || undefined, lib: libId || undefined },
+      payload: { type: 'soup_surface', audio: data.surface_audio || undefined, lib: libId || undefined, fog: fogTier(data.difficulty || difficulty, horror) },
     });
     if (usage) await admin.from('api_usage').insert({ room_id: roomId, kind: 'llm_main', model: usage.model, prompt_tokens: usage.promptTokens, completion_tokens: usage.completionTokens, latency_ms: usage.latencyMs });
     try { await consume(admin, user.id, 'soup', via); } catch {}

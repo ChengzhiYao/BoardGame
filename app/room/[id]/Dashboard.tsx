@@ -305,7 +305,7 @@ export default function Dashboard(props: ShellProps) {
 
   return (
     <main className="mn-coc relative h-[100svh] flex flex-col overflow-hidden">
-      <FogIntro roomId={room.id} show={messages.some(isFreshOpening)} />
+      <FogIntro roomId={room.id} show={messages.some(isFreshOpening)} tier={messages.find(isFreshOpening)?.payload?.fog} />
       {showUpgrade && (
         <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowUpgrade(false)}>
           <div className="w-full max-w-sm rounded-2xl bg-[#121318] border border-[#c9a96e]/25 shadow-2xl p-5" onClick={(e) => e.stopPropagation()}>

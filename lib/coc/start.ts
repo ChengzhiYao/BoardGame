@@ -15,10 +15,11 @@ export async function maybeStartPlaying(admin: any, roomId: string) {
   let opening = '雾气在四周缓缓聚拢。你们的调查，从这里开始。';
   let openingGuidance: any = null;
   let openingAudio: string | undefined;
+  let fog = 1;
   if (room.campaign_id) {
     const { data: campaign } = await admin
       .from('campaigns')
-      .select('setting')
+      .select('setting, difficulty')
       .eq('id', room.campaign_id)
       .maybeSingle();
     if (campaign?.setting?.opening_scene) opening = campaign.setting.opening_scene;
@@ -29,6 +30,9 @@ export async function maybeStartPlaying(admin: any, roomId: string) {
     }
     if (campaign?.setting?.opening_guidance) openingGuidance = campaign.setting.opening_guidance;
     if (campaign?.setting?.opening_audio) openingAudio = campaign.setting.opening_audio;
+    // 开场雾档次:普通 → 灰雾,困难 → 黑雾,高死亡率 / 致命 → 血雾
+    const d = String(campaign?.difficulty || '');
+    fog = /高死亡|致命|地狱|deadly|lethal|hell/i.test(d) ? 3 : /困难|hard/i.test(d) ? 2 : 1;
   }
 
   await admin.from('rooms').update({ game_state: 'playing', turn_count: 1 }).eq('id', roomId);
@@ -40,6 +44,6 @@ export async function maybeStartPlaying(admin: any, roomId: string) {
     sender_type: 'kp',
     content: opening,
     turn_no: 1,
-    payload: { ...(openingGuidance ? { guidance: openingGuidance } : {}), ...(openingAudio ? { audio: openingAudio } : {}) },
+    payload: { ...(openingGuidance ? { guidance: openingGuidance } : {}), ...(openingAudio ? { audio: openingAudio } : {}), fog },
   });
 }

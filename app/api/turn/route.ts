@@ -1,6 +1,7 @@
 // AI 守秘人回合（两段式行动解析）：
 //   玩家行动 → [解析器:意图/澄清/骰检] → 若需澄清则追问并停 → 服务端掷骰/SAN
 //   → [叙述器:据结果叙述后果 + 引导/线索/状态/配图/音乐] → 落库广播。
+import { allowImage } from '@/lib/kp/imageGate';
 import { NextResponse } from 'next/server';
 import { createServerClient, createAdminClient } from '@/lib/supabase/server';
 import { callLLMJson, type LLMMessage } from '@/lib/llm';
@@ -252,7 +253,8 @@ export async function POST(req: Request) {
   if (out.image_suggestion?.should && imageRemaining > 0) {
     const is = out.image_suggestion;
     const validType = ['scene_image', 'npc_portrait', 'clue_evidence', 'monster_image', 'event_illustration'].includes(is.type) ? is.type : 'scene_image';
-    if ((is.subject || '').trim()) {
+    const newPlace = (out.location_updates || []).some((l: any) => l?.name && !existingLocs.has(l.name));
+    if ((is.subject || '').trim() && await allowImage(admin, roomId, turnNo, validType, newPlace)) {
       await admin.from('images').insert({
         room_id: roomId, image_type: validType, trigger_type: is.reason || validType, prompt: is.subject, status: 'suggested', turn_no: turnNo,
       });

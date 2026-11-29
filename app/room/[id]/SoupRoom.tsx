@@ -1,4 +1,5 @@
 'use client';
+import FogIntro from './FogIntro';
 import { toast, ask as askConfirm } from '@/components/Toast';
 import Narration from '@/components/Narration';
 import MicButton from '@/components/MicButton';
@@ -13,11 +14,14 @@ import { playAnswerSfx } from '@/lib/audio/answerSfx';
 import { DailyResult } from '@/components/Daily';
 
 const fresh = (m: any) => !!m?.created_at && Date.now() - new Date(m.created_at).getTime() < 90000;
+// 汤面刚出来(90 秒内)才起开场雾、念汤面
+const isFreshSurface = (m: any) => m?.payload?.type === 'soup_surface' && Date.now() - new Date(m.created_at || 0).getTime() < 90000;
+
 export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
   const router = useRouter();
   const supabase = useRef(createClient()).current;
   const [messages, setMessages] = useState<any[]>(props.initialMessages);
-  useTTS({ lang: props.room.language, messages, roomId: props.room.id, classify: (m: any) => { const t = m.payload?.type; if (t === 'soup_surface' || t === 'soup_reveal' || m.sender_type === 'kp') return { kind: 'narrator' as const, text: m.content, audio: m.payload?.audio, urgent: t === 'soup_reveal' }; return null; } });
+  useTTS({ lang: props.room.language, messages, roomId: props.room.id, speakInitial: isFreshSurface, classify: (m: any) => { const t = m.payload?.type; if (t === 'soup_surface' || t === 'soup_reveal' || m.sender_type === 'kp') return { kind: 'narrator' as const, text: m.content, audio: m.payload?.audio, urgent: t === 'soup_reveal' }; return null; } });
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
@@ -257,6 +261,7 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
 
   return (
     <main className="h-[100svh] flex flex-col overflow-hidden relative">
+      <FogIntro roomId={props.room.id} show={messages.some(isFreshSurface)} />
       {/* 氛围：离真相越近，四周越暗、越红，最后会慢慢“呼吸” */}
       <div aria-hidden className={`pointer-events-none fixed inset-0 -z-10 transition-[background] duration-[2500ms] ${heat >= 85 && !ended ? 'mn-breathe' : ''}`}
         style={{ background: `radial-gradient(120% 90% at 50% 35%, rgba(12,13,16,0) 30%, rgba(${Math.round(12 + heat * 0.9)},${Math.round(13 - heat * 0.05)},16,${0.55 + heat / 400}) 100%), #0c0d10` }} />

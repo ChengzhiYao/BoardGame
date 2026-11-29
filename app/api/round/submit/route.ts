@@ -1,4 +1,5 @@
 // 双人回合制：收集 A/B 行动；两人都提交后由当前请求"抢占"结算权，统一调用 KP 结算。
+import { allowImage } from '@/lib/kp/imageGate';
 import { NextResponse } from 'next/server';
 import { createServerClient, createAdminClient } from '@/lib/supabase/server';
 import { callLLMJson, type LLMMessage } from '@/lib/llm';
@@ -357,7 +358,8 @@ ${sectionHint}
   if (out.image_suggestion?.should && imageRemaining > 0) {
     const is = out.image_suggestion;
     const validType = ['scene_image', 'npc_portrait', 'clue_evidence', 'monster_image', 'event_illustration'].includes(is.type) ? is.type : 'scene_image';
-    if ((is.subject || '').trim()) {
+    const newPlace = (out.location_updates || []).some((l: any) => l?.name && !existingLocs.has(l.name));
+    if ((is.subject || '').trim() && await allowImage(admin, roomId, round, validType, newPlace)) {
       await admin.from('images').insert({ room_id: roomId, image_type: validType, trigger_type: is.reason || validType, prompt: is.subject, status: 'suggested', turn_no: round });
     }
   }

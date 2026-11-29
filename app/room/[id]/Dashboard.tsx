@@ -10,6 +10,7 @@ import { playAnswerSfx } from '@/lib/audio/answerSfx';
 import type { ShellProps } from './RoomShell';
 import { tr } from '@/lib/i18n';
 import { useTTS } from './useTTS';
+import FogIntro from './FogIntro';
 import { Sheet, SheetLabel, Field } from './ui';
 
 const EN = (l?: string) => l === 'en';
@@ -40,6 +41,9 @@ const SCENE3D: Record<string, string> = {
 const scene3dFor = (s?: string) => SCENE3D[(s || '').toUpperCase()] || 'explore';
 
 const fresh = (m: any) => !!m?.created_at && Date.now() - new Date(m.created_at).getTime() < 90000;
+// 刚开局(开场旁白 90 秒内)才起开场雾、念开场
+const isFreshOpening = (m: any) => m?.sender_type === 'kp' && (m.turn_no || 0) <= 1 && Date.now() - new Date(m.created_at || 0).getTime() < 90000;
+
 export default function Dashboard(props: ShellProps) {
   const supabase = useRef(createClient()).current;
   const router = useRouter();
@@ -153,6 +157,7 @@ export default function Dashboard(props: ShellProps) {
     messages,
     roomId: props.room.id,
     classify: (m: any) => (m.sender_type === 'kp' ? { kind: 'narrator' as const, text: voiceText(m.content, props.mySeat), audio: m.payload?.audio } : null),
+    speakInitial: (m: any) => isFreshOpening(m),
   });
   const myReady = !!room.pending_actions?.[props.mySeat as string]?.content;
   const resolving = room.resolution_status === 'resolving';
@@ -300,6 +305,7 @@ export default function Dashboard(props: ShellProps) {
 
   return (
     <main className="mn-coc relative h-[100svh] flex flex-col overflow-hidden">
+      <FogIntro roomId={room.id} show={messages.some(isFreshOpening)} />
       {showUpgrade && (
         <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowUpgrade(false)}>
           <div className="w-full max-w-sm rounded-2xl bg-[#121318] border border-[#c9a96e]/25 shadow-2xl p-5" onClick={(e) => e.stopPropagation()}>

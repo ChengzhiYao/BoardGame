@@ -10,8 +10,8 @@ const keep = (t: string) => String(t || '').replace(/[🔍🔒🗳️▶👍🔧
 const clean = (t: string) => stripMarks(String(t || '')).replace(/[🔍🔒🗳️▶👍🔧⏱⚖🎨↻🎲💀🩸✔✘🔊🔈🎙️]/g, '').replace(/\s+/g, ' ').trim();
 function hashName(name: string) { let h = 0; for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return h; }
 
-export function useTTS(opts: { lang?: string; messages: any[]; classify: (m: any) => Spoken; roomId?: string }) {
-  const { lang, messages, classify, roomId } = opts;
+export function useTTS(opts: { lang?: string; messages: any[]; classify: (m: any) => Spoken; roomId?: string; speakInitial?: (m: any) => boolean }) {
+  const { lang, messages, classify, roomId, speakInitial } = opts;
   // 默认开（免费 Fish 语音）；玩家手动关过就记住；免费额度用完自动关
   const [mode, setMode] = useState<VoiceMode>('off');
   const modeRef = useRef<VoiceMode>('off'); modeRef.current = mode;
@@ -77,6 +77,9 @@ export function useTTS(opts: { lang?: string; messages: any[]; classify: (m: any
         prefetch();
         if (!url) continue;
         if (!task.urgent && Date.now() - task.at > STALE_MS) continue;
+        // 开场雾还没散:先等着(配音已经生成好了),雾散时和文字一起出来
+        const hold = Number((window as any).__mnVoiceHold || 0) - Date.now();
+        if (hold > 0) await new Promise((r) => setTimeout(r, Math.min(hold, 8000)));
         await new Promise<void>((resolve) => {
           const a = new Audio(url);
           curAudio.current = a;
@@ -94,7 +97,7 @@ export function useTTS(opts: { lang?: string; messages: any[]; classify: (m: any
   useEffect(() => {
     if (typeof window === 'undefined') return;
     // 进房时已有的历史不念，只念之后新来的
-    if (!inited.current) { inited.current = true; messages.forEach((x) => x?.id && spoken.current.add(x.id)); return; }
+    if (!inited.current) { inited.current = true; messages.forEach((x) => x?.id && !(speakInitial && speakInitial(x)) && spoken.current.add(x.id)); if (!speakInitial || !messages.some((x) => speakInitial(x))) return; }
     if (mode === 'off') { messages.forEach((x) => x?.id && spoken.current.add(x.id)); return; }
     const zh = lang !== 'en';
     for (const m of messages) {

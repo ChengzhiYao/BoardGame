@@ -137,6 +137,7 @@ ${clockBlock}${npcBlock}${madBlock}${resBlock}
 把这次的具体世界反应写进 world_reaction（如"护士冲进病房"、"走廊尽头的门被锁上"）。
 
 【配图 · 严格分类，禁止用线索标题或抽象概念出图】
+配图要少而精：只有这几种时候才把 should 设为 true——第一次进入一个新地点、怪物第一次现身、发现关键实物证据、剧情关键转折的那一瞬间。普通的调查、对话、移动、来回查看都不要配图。整局一般 4~6 张就够。
 image_suggestion.type 必须是其一：scene_image（当前地点的环境，优先）、npc_portrait（重要 NPC 的外貌）、clue_evidence（一件实物证据的特写，画实物本身、不是它的含义）、monster_image（怪物形态）、event_illustration（关键事件的具体瞬间）。
 subject 必须是具体可画的物理画面：如"昏暗的废弃病房，锈蚀铁床与剥落墙皮"、"一张撕掉一角的旧船票"、"穿灰布长衫、左脸有疤的老者"。
 绝对禁止把"历史档案""真相""线索""冤屈"这类抽象词或线索标题当成 subject。

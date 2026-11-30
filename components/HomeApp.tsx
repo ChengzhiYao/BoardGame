@@ -246,7 +246,6 @@ export default function HomeApp({ forcedLang }: { forcedLang?: Lang }) {
           { label: lang === 'en' ? 'Leaderboard' : '排行榜', href: '/ranks', icon: 'trophy' as const, group: 2 },
           { label: lang === 'en' ? 'Prices & my games' : '价格与局数', href: '/upgrade', icon: 'price' as const, group: 2 },
           { label: lang === 'en' ? 'Trailer' : '宣传片', onClick: openPromo, icon: 'play' as const, group: 3 },
-          { label: lang === 'en' ? 'Music' : '音乐', href: '/music', icon: 'music' as const, group: 3 },
           { label: lang === 'en' ? 'Blog' : '博客', href: lang === 'en' ? '/en/blog' : '/zh/blog', icon: 'blog' as const, group: 3 },
           { label: lang === 'en' ? 'Guestbook' : '留言板', onClick: () => setShowFeedback(true), icon: 'book' as const, group: 3 },
           { label: lang === 'en' ? 'Contact us' : '联系我们', onClick: () => { setShowContact(true); setContactState('idle'); }, icon: 'mail' as const, group: 3 },

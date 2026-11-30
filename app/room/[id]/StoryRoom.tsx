@@ -7,6 +7,7 @@ import { StoryPoster, STORY_CARD_CSS } from '@/components/StoryCard';
 import PosterRail from '@/components/PosterRail';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useNewMessagePoll, useRoomWatch } from './roomPoll';
 import { createClient } from '@/lib/supabase/client';
 import { STORY_GENRES, STORY_HORROR_SUB, STORY_TONES, STORY_MOODS } from '@/lib/story/prompt';
 import { setStoryBgm, pauseStoryBgm, resumeStoryBgm, stopStoryBgm, storyStinger, storySfx, setStoryVol } from '@/lib/audio/storyCue';
@@ -56,9 +57,9 @@ export default function StoryRoom(props: ShellProps) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'story_state', filter: `room_id=eq.${props.room.id}` }, () => router.refresh())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${props.room.id}` }, () => router.refresh())
       .subscribe();
-    const id = setInterval(() => { if (typeof document !== 'undefined' && !document.hidden) router.refresh(); }, 4000);
-    return () => { clearInterval(id); supabase.removeChannel(ch); };
+    return () => { supabase.removeChannel(ch); };
   }, [props.room.id, supabase, router]);
+  useRoomWatch(supabase, props.room.id, () => router.refresh(), 'story_state');
 
   // 在线状态（Presence）：全程显示谁在房间里
   useEffect(() => {

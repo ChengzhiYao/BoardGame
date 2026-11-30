@@ -4,6 +4,7 @@ import Narration from '@/components/Narration';
 import MicButton from '@/components/MicButton';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useNewMessagePoll, useRoomWatch } from './roomPoll';
 import { createClient } from '@/lib/supabase/client';
 import { playSfx } from '@/lib/audio/sfx';
 import { playAnswerSfx } from '@/lib/audio/answerSfx';
@@ -138,12 +139,11 @@ export default function Dashboard(props: ShellProps) {
     else bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, thinking, props.myPlayerId]);
 
+  useNewMessagePoll(supabase, props.room.id, messages, (rows) => setMessages((prev) => { const ids = new Set(prev.map((m) => m.id)); const add = rows.filter((m: any) => !ids.has(m.id)); return add.length ? [...prev, ...add] : prev; }));
   // 轮询兜底：被邀请的匿名玩家realtime可能被RLS过滤收不到推送，这里定时主动拉消息+回合状态，保证两边同步。
   useEffect(() => {
     const tick = async () => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      const { data } = await supabase.from('messages').select('*').eq('room_id', props.room.id).order('created_at', { ascending: true }).limit(300);
-      if (data) setMessages((prev) => { const ids = new Set(prev.map((m) => m.id)); const add = data.filter((m: any) => !ids.has(m.id)); return add.length ? [...prev, ...add] : prev; });
       const { data: r } = await supabase.from('rooms').select('current_round, resolution_status, game_state, waiting_for').eq('id', props.room.id).maybeSingle();
       if (r && (r.current_round !== props.room.current_round || r.resolution_status !== props.room.resolution_status || r.game_state !== props.room.game_state || r.waiting_for !== props.room.waiting_for)) router.refresh();
     };

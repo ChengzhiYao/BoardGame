@@ -3,6 +3,7 @@ import { toast } from '@/components/Toast';
 import { LightPaywall, LightLine, useLightStatus } from '@/components/LightPay';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useNewMessagePoll, useRoomWatch } from './roomPoll';
 import { createClient } from '@/lib/supabase/client';
 import type { ShellProps } from './RoomShell';
 import MccCard, { CardBack, cardColor, cardName, cardDesc } from './MccCard';
@@ -77,10 +78,7 @@ export default function MccRoom(props: ShellProps) {
   }, [props.room.id, supabase, router]);
 
   // 轮询兜底
-  useEffect(() => {
-    const id = setInterval(() => { if (typeof document !== 'undefined' && !document.hidden) router.refresh(); }, 4000);
-    return () => clearInterval(id);
-  }, [router]);
+  useRoomWatch(supabase, props.room.id, () => router.refresh(), 'mcc_public');
 
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [pub?.logSeq]);
 

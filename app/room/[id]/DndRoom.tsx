@@ -4,6 +4,7 @@ import Narration from '@/components/Narration';
 import MicButton from '@/components/MicButton';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useNewMessagePoll, useRoomWatch } from './roomPoll';
 import { createClient } from '@/lib/supabase/client';
 import { RACES, CLASSES, BACKGROUNDS, ABILITIES, ABILITY_CN, SKILLS, STANDARD_ARRAY, SPELLS, WEAPONS, ARMORS, mod } from '@/lib/dnd/engine';
 import type { ShellProps } from './RoomShell';
@@ -38,9 +39,9 @@ export default function DndRoom(props: ShellProps) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'dnd_state', filter: `room_id=eq.${props.room.id}` }, () => router.refresh())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${props.room.id}` }, () => router.refresh())
       .subscribe();
-    const id = setInterval(() => { if (typeof document !== 'undefined' && !document.hidden) router.refresh(); }, 4000);
-    return () => { clearInterval(id); supabase.removeChannel(ch); };
+    return () => { supabase.removeChannel(ch); };
   }, [props.room.id, supabase, router]);
+  useRoomWatch(supabase, props.room.id, () => router.refresh(), 'dnd_state');
 
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [pub?.logSeq]);
 

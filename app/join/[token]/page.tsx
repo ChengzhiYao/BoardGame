@@ -34,7 +34,7 @@ export default function JoinPage() {
   const back = `/join/${params.token}`;
   return (
     <main className="min-h-[100svh] flex items-center justify-center px-6">
-      <iframe src="/coc3d-demo.html?embed=1&full=1&auto=1" title="" aria-hidden tabIndex={-1} className="fixed inset-0 w-full h-full border-0 pointer-events-none -z-20" />
+      <iframe src="/bg3d/rlyeh.html?embed=1&v=1" title="" aria-hidden tabIndex={-1} className="fixed inset-0 w-full h-full border-0 pointer-events-none -z-20" />
       <div className="fixed inset-0 pointer-events-none -z-10 bg-[rgba(12,13,16,.78)]" />
       {!need && !err && <div className="flex flex-col items-center gap-3 text-parchment/70"><span className="w-7 h-7 rounded-full border-2 border-[#c9a96e]/25 border-t-[#c9a96e] animate-spin" />{en ? 'Joining the table…' : '正在入座…'}</div>}
       {err && <div className="text-center space-y-3"><p className="text-parchment/75">{err}</p><a href="/play" className="text-[#c9a96e] border-b border-[#c9a96e]/40 text-sm">{en ? 'Go to my hall' : '去我的大厅'}</a></div>}

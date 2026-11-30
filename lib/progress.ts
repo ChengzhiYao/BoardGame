@@ -119,7 +119,7 @@ export function gameNodesUpTo(total: number) {
 // 动态背景:谜夜首页的夜景换不同的天气和氛围。解锁后在「我的」里换
 export type Bg = { id: string; zh: string; en: string; dzh: string; den: string; test: (s: Partial<ProgStats> & { level: number }) => boolean; swatch: string };
 export const BGS: Bg[] = [
-  { id: 'night', zh: '月夜', en: 'Moonlit Night', dzh: '默认', den: 'Default', test: () => true, swatch: 'linear-gradient(180deg,#080a16,#1a1c26 70%,#0a0b0f)' },
+  { id: 'night', zh: '深渊', en: 'The Deep Rises', dzh: '默认', den: 'Default', test: () => true, swatch: 'url(/bg3d/thumbs/night.jpg) center/cover, linear-gradient(180deg,#0c1a24,#3a625e 48%,#1c3c40 60%,#0a1416)' },
   { id: 'snow', zh: '雪夜', en: 'Snow Night', dzh: '签到大奖', den: 'Check-in reward', test: (s) => checkinLoot(s.checkins || 0).bgs.includes('snow'), swatch: 'linear-gradient(180deg,#0b1526,#2a3a52 70%,#0d1420)' },
   { id: 'sakura', zh: '樱夜', en: 'Blossom Night', dzh: '签到大奖', den: 'Check-in reward', test: (s) => checkinLoot(s.checkins || 0).bgs.includes('sakura'), swatch: 'linear-gradient(180deg,#1a0f22,#4a2a48 70%,#140b16)' },
   { id: 'storm', zh: '雷雨', en: 'Thunderstorm', dzh: '签到大奖', den: 'Check-in reward', test: (s) => checkinLoot(s.checkins || 0).bgs.includes('storm'), swatch: 'linear-gradient(180deg,#05070c,#1c2230 70%,#07080b)' },

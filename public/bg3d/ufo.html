@@ -23,7 +23,7 @@
 /* 异客:深夜的玉米地。一架金属飞碟悬在麦田怪圈上空,边缘一圈灯在转,绿色牵引光柱一阵一阵打下来,把一头牛慢慢吸上去;
    远处孤零零的农舍亮着一扇窗,老风车慢慢转,路边木电线杆上的灯在闪,路中间停着一辆车门大开、大灯还亮着的旧皮卡。
    偶尔整片田的电力被干扰,灯一齐暗下去。与 halloween.html 同一套做法:Three r128 + UnrealBloom + 电影感后期;接收 postMessage {type:'tilt'}。 */
-window.__tilt={x:0,y:0,tx:0,ty:0};
+window.__orb={y:0,p:0,ty:0,tp:0};addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='orbit'){__orb.ty=Math.max(-1.1,Math.min(1.1,+d.yaw||0));__orb.tp=Math.max(-.4,Math.min(.4,+d.pitch||0));}});window.__orbR=function(cam,f){var o=__orb;o.y+=(o.ty-o.y)*.12;o.p+=(o.tp-o.p)*.12;if(Math.abs(o.y)+Math.abs(o.p)<1e-4){f();return;}var q=cam.quaternion.clone();cam.rotateY(o.y);cam.rotateX(o.p);f();cam.quaternion.copy(q);};window.__tilt={x:0,y:0,tx:0,ty:0};
 addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='tilt'){__tilt.tx=Math.max(-1,Math.min(1,+d.x||0));__tilt.ty=Math.max(-1,Math.min(1,+d.y||0));}});
 try{
   if(typeof THREE==='undefined')throw new Error('Three.js 未能加载');
@@ -424,7 +424,7 @@ try{
     camera.lookAt(TL.x*1.2+(SMALL?6.5:1.5),3.2+TL.y*0.6,-30);
     if(cinePass)cinePass.uniforms.time.value=t;
   }
-  function draw(){if(composer)composer.render();else renderer.render(scene,camera);}
+  function draw(){if(composer)__orbR(camera,function(){composer.render()});else __orbR(camera,function(){renderer.render(scene,camera)});}
   function tick(){if(!running)return;raf=requestAnimationFrame(tick);step(0.016);draw();}
 
   const snap=+(new URLSearchParams(location.search).get('t')||0);

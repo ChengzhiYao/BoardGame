@@ -23,7 +23,7 @@
 /* 雾港:浓雾里的旧海港。岬角上的灯塔光柱缓缓旋转扫过海面和雾(扫到镜头时整体一亮);起伏的海面映着月光和灯影;
    木栈桥伸进海里,挂着摇晃的油灯;系着的旧渔船随浪起伏;浮标灯一闪一闪;远处雾里若隐若现一艘大帆船的黑影;海雾一层层流动。
    与 halloween.html 同一套做法:Three r128 + UnrealBloom + 电影感后期;接收 postMessage {type:'tilt'}。 */
-window.__tilt={x:0,y:0,tx:0,ty:0};
+window.__orb={y:0,p:0,ty:0,tp:0};addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='orbit'){__orb.ty=Math.max(-1.1,Math.min(1.1,+d.yaw||0));__orb.tp=Math.max(-.4,Math.min(.4,+d.pitch||0));}});window.__orbR=function(cam,f){var o=__orb;o.y+=(o.ty-o.y)*.12;o.p+=(o.tp-o.p)*.12;if(Math.abs(o.y)+Math.abs(o.p)<1e-4){f();return;}var q=cam.quaternion.clone();cam.rotateY(o.y);cam.rotateX(o.p);f();cam.quaternion.copy(q);};window.__tilt={x:0,y:0,tx:0,ty:0};
 addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='tilt'){__tilt.tx=Math.max(-1,Math.min(1,+d.x||0));__tilt.ty=Math.max(-1,Math.min(1,+d.y||0));}});
 try{
   if(typeof THREE==='undefined')throw new Error('Three.js 未能加载');
@@ -339,7 +339,7 @@ try{
     seaMat.bumpMap.offset.set(t*0.006,t*0.011);
     if(cinePass)cinePass.uniforms.time.value=t;
   }
-  function draw(){if(composer)composer.render();else renderer.render(scene,camera);}
+  function draw(){if(composer)__orbR(camera,function(){composer.render()});else __orbR(camera,function(){renderer.render(scene,camera)});}
   function tick(){if(!running)return;raf=requestAnimationFrame(tick);step(0.016,true);draw();}
 
   const snap=+(new URLSearchParams(location.search).get('t')||0);

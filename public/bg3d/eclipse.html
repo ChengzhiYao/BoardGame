@@ -23,7 +23,7 @@
 /* 日蚀:荒原上的远古祭坛。风化巨石柱围成一圈,中央石祭坛,石上符文暗金脉动;天上日全食(shader 日冕 + 钻石环),
    地平线一圈 360° 落日光,石柱拖出长影,灰烬和细尘飘浮,远处沙丘与平顶岩山剪影。
    与 halloween.html 同一套做法:Three r128 + UnrealBloom + 电影感后期;接收 postMessage {type:'tilt'}。 */
-window.__tilt={x:0,y:0,tx:0,ty:0};
+window.__orb={y:0,p:0,ty:0,tp:0};addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='orbit'){__orb.ty=Math.max(-1.1,Math.min(1.1,+d.yaw||0));__orb.tp=Math.max(-.4,Math.min(.4,+d.pitch||0));}});window.__orbR=function(cam,f){var o=__orb;o.y+=(o.ty-o.y)*.12;o.p+=(o.tp-o.p)*.12;if(Math.abs(o.y)+Math.abs(o.p)<1e-4){f();return;}var q=cam.quaternion.clone();cam.rotateY(o.y);cam.rotateX(o.p);f();cam.quaternion.copy(q);};window.__tilt={x:0,y:0,tx:0,ty:0};
 addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='tilt'){__tilt.tx=Math.max(-1,Math.min(1,+d.x||0));__tilt.ty=Math.max(-1,Math.min(1,+d.y||0));}});
 try{
   if(typeof THREE==='undefined')throw new Error('Three.js 未能加载');
@@ -294,7 +294,7 @@ try{
     camera.lookAt(TL.x*1.2,5.6+TL.y*0.6,-24);
     if(cinePass){cinePass.uniforms.time.value=t;camera.updateMatrixWorld();const v=ECL.clone().project(camera);const dist=ECL.distanceTo(camera.position);cinePass.uniforms.ecl.value.set(v.x*0.5+0.5,v.y*0.5+0.5,DR/dist*(innerHeight/2)/Math.tan(camera.fov*Math.PI/360));}
   }
-  function draw(){if(composer)composer.render();else renderer.render(scene,camera);}
+  function draw(){if(composer)__orbR(camera,function(){composer.render()});else __orbR(camera,function(){renderer.render(scene,camera)});}
   function tick(){if(!running)return;raf=requestAnimationFrame(tick);step(0.016);draw();}
 
   const snap=+(new URLSearchParams(location.search).get('t')||0);

@@ -19,6 +19,7 @@ import { type GM } from '@/components/GameShowcase';
 import { BGS } from '@/lib/progress';
 import FloatSpace, { useSpaceMode } from '@/components/FloatSpace';
 import DesktopApp from '@/components/DesktopApp';
+import { useOrbit } from '@/components/useOrbit';
 
 type Hist = { id: string; name: string; mode: GM; at: string; mins: number; people: number; ending: string };
 
@@ -40,6 +41,7 @@ export default function PlayHub() {
   // 背景要看得见:顶部基本不压暗,往下滚才逐渐压暗;「看看背景」藏起整页(含侧边好友栏)
   const [peek, setPeek] = useState(false);
   const space = useSpaceMode();
+  const orbit = useOrbit(bgRef);
   const [dim, setDim] = useState(0);
   useEffect(() => {
     const on = () => setDim(Math.max(0, Math.min(1, (window.scrollY - window.innerHeight * 0.15) / (window.innerHeight * 0.7))));
@@ -92,6 +94,10 @@ export default function PlayHub() {
   const hm = (s: number) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return en ? `${h}h ${m}m` : `${h} 小时 ${m} 分`; };
   const when = (iso: string) => { const d = new Date(iso); const days = Math.floor((Date.now() - d.getTime()) / 86400000); return days < 1 ? (en ? 'Today' : '今天') : days < 2 ? (en ? 'Yesterday' : '昨天') : d.toLocaleDateString(en ? 'en-US' : 'zh-CN', { month: 'short', day: 'numeric' }); };
   const shownHist = (hist || []).slice(0, showAll ? 20 : 5);
+  const hideHist = (id: string) => {
+    setHist((l) => (l || []).filter((x) => x.id !== id));
+    fetch('/api/rooms/history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hide: id }) }).catch(() => {});
+  };
 
   const helloNode = (
 <>
@@ -176,6 +182,10 @@ export default function PlayHub() {
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
                     <span className="text-[10.5px] tracking-wider">{busy === h.mode ? '…' : (en ? 'Again' : '再来')}</span>
                   </button>
+                  <button data-nodrag onClick={() => hideHist(h.id)} title={en ? 'Remove from this list' : '从列表里关掉这条记录'} aria-label={en ? 'Remove' : '关掉'}
+                    className="shrink-0 px-3 flex items-center justify-center border-l border-[#d8c7a8]/[0.08] text-parchment/35 hover:text-parchment/80 hover:bg-white/[0.04]">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                  </button>
                 </div>
               );
             })}
@@ -186,13 +196,13 @@ export default function PlayHub() {
   );
 
   return (
-    <main className="min-h-screen flex flex-col items-center">
+    <main className="min-h-screen flex flex-col items-center" style={{ touchAction: 'pan-y' }} onPointerDown={(e) => orbit.onPointerDown(e)}>
       <style>{`body[data-peek] *{visibility:hidden}body[data-peek] .mn-keep,body[data-peek] .mn-keep *{visibility:visible}`}</style>
       <iframe ref={bgRef} src={bgSrc} title="" aria-hidden tabIndex={-1} className="mn-keep fixed inset-0 w-full h-full border-0 pointer-events-none -z-20" />
       <div className="fixed inset-0 pointer-events-none -z-10" style={{ background: 'linear-gradient(to bottom, rgba(12,13,16,.12), rgba(12,13,16,.22) 35%, rgba(12,13,16,.5) 75%, rgba(12,13,16,.7))' }} />
       <div className="fixed inset-0 pointer-events-none -z-10" style={{ background: 'rgba(12,13,16,.6)', opacity: dim, transition: 'opacity .25s linear' }} />
       {!peek && (
-        <button onClick={() => setPeek(true)} className="fixed z-30 right-4 flex items-center gap-2 h-9 pl-3 pr-3.5 rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-[12px] tracking-[.08em] text-parchment/80 hover:text-parchment" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 18px)' }}>
+        <button onClick={() => setPeek(true)} className={`fixed z-30 ${space ? 'right-4' : 'left-4'} flex items-center gap-2 h-9 pl-3 pr-3.5 rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-[12px] tracking-[.08em] text-parchment/80 hover:text-parchment`} style={{ bottom: 'calc(env(safe-area-inset-bottom) + 18px)' }}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
           {en ? 'View scene' : '看看背景'}
         </button>
@@ -200,13 +210,13 @@ export default function PlayHub() {
 
       {!peek && space && <DesktopApp en={en} right={132} />}
       {peek && (
-        <div className="mn-keep fixed inset-0 z-[80] cursor-pointer" onClick={() => setPeek(false)}>
+        <div className="mn-keep fixed inset-0 z-[80] cursor-grab" style={{ touchAction: 'none' }} onPointerDown={(e) => { e.stopPropagation(); orbit.onPointerDown(e, true); }} onClick={() => { if (!orbit.moved.current) setPeek(false); }}>
           <div className="absolute left-0 right-0 flex flex-col items-center gap-2" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
             <div className="px-4 py-2 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-[13px] text-parchment/90 tracking-[.1em]">
               {bgName}
               <a href="/me" onClick={(e) => e.stopPropagation()} className="ml-3 text-[#c9a96e] border-b border-[#c9a96e]/40">{en ? 'Change' : '换一个'}</a>
             </div>
-            <div className="text-[11px] tracking-[.2em] text-parchment/50">{en ? 'Tap anywhere to return' : '点任意处返回'}</div>
+            <div className="text-[11px] tracking-[.2em] text-parchment/50">{en ? 'Drag to look around · tap to return' : '拖动转视角 · 点一下返回'}</div>
           </div>
         </div>
       )}

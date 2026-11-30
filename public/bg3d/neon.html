@@ -24,7 +24,7 @@
    能倒映霓虹的积水路面(实时镜面反射 + 竖向拉丝模糊)、斜落的雨丝和水圈、井盖白汽、横跨街道的电线/灯笼/灯串、远处巨塔上的「谜夜」竖招牌、
    偶尔划过天空的飞行器。诡异处:街心远处一个撑着发光伞、一动不动的人;右侧楼一扇亮窗里站着的人影。
    与 halloween.html 同一套做法:Three r128 + UnrealBloom + 电影感后期;接收 postMessage {type:'tilt'}。 */
-window.__tilt={x:0,y:0,tx:0,ty:0};
+window.__orb={y:0,p:0,ty:0,tp:0};addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='orbit'){__orb.ty=Math.max(-1.1,Math.min(1.1,+d.yaw||0));__orb.tp=Math.max(-.4,Math.min(.4,+d.pitch||0));}});window.__orbR=function(cam,f){var o=__orb;o.y+=(o.ty-o.y)*.12;o.p+=(o.tp-o.p)*.12;if(Math.abs(o.y)+Math.abs(o.p)<1e-4){f();return;}var q=cam.quaternion.clone();cam.rotateY(o.y);cam.rotateX(o.p);f();cam.quaternion.copy(q);};window.__tilt={x:0,y:0,tx:0,ty:0};
 addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='tilt'){__tilt.tx=Math.max(-1,Math.min(1,+d.x||0));__tilt.ty=Math.max(-1,Math.min(1,+d.y||0));}});
 try{
   if(typeof THREE==='undefined')throw new Error('Three.js 未能加载');
@@ -449,7 +449,7 @@ try{
     camera.lookAt(TL.x*1.6+Math.sin(t*0.04)*1.2,(SMALL?12.5:8.6)+TL.y*1.0,-60);
     if(cinePass)cinePass.uniforms.time.value=t;
   }
-  function draw(){renderMirror();if(composer)composer.render();else renderer.render(scene,camera);}
+  function draw(){renderMirror();if(composer)__orbR(camera,function(){composer.render()});else __orbR(camera,function(){renderer.render(scene,camera)});}
   function tick(){if(!running)return;raf=requestAnimationFrame(tick);step(0.016);draw();}
 
   const snap=+(new URLSearchParams(location.search).get('t')||0);

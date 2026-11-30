@@ -23,7 +23,7 @@
 /* 流星 · 观星台:云海之上的山巅古观星台。石砌平台、石栏、台阶、刻着星图的铜嵌地面;中央三层石台上一座铜浑天仪(多重环各自缓慢转动,中心一颗暖金色的光珠);
    左侧小石亭挂着铜铃;横跨天空的银河(shader,带尘埃暗带)、密集星点、不断划过的流星雨与偶尔的火流星(留下余迹);脚下多层流动的云海,远处山尖与一座孤塔。
    与 halloween.html 同一套做法:Three r128 + UnrealBloom + 电影感后期;接收 postMessage {type:'tilt'}。 */
-window.__tilt={x:0,y:0,tx:0,ty:0};
+window.__orb={y:0,p:0,ty:0,tp:0};addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='orbit'){__orb.ty=Math.max(-1.1,Math.min(1.1,+d.yaw||0));__orb.tp=Math.max(-.4,Math.min(.4,+d.pitch||0));}});window.__orbR=function(cam,f){var o=__orb;o.y+=(o.ty-o.y)*.12;o.p+=(o.tp-o.p)*.12;if(Math.abs(o.y)+Math.abs(o.p)<1e-4){f();return;}var q=cam.quaternion.clone();cam.rotateY(o.y);cam.rotateX(o.p);f();cam.quaternion.copy(q);};window.__tilt={x:0,y:0,tx:0,ty:0};
 addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='tilt'){__tilt.tx=Math.max(-1,Math.min(1,+d.x||0));__tilt.ty=Math.max(-1,Math.min(1,+d.y||0));}});
 try{
   if(typeof THREE==='undefined')throw new Error('Three.js 未能加载');
@@ -390,7 +390,7 @@ try{
     camera.lookAt(TL.x*1.2+(NARROW?0.3:0.6),CAM.ly+TL.y*0.6,-30);
     if(cinePass)cinePass.uniforms.time.value=t;
   }
-  function draw(){if(composer)composer.render();else renderer.render(scene,camera);}
+  function draw(){if(composer)__orbR(camera,function(){composer.render()});else __orbR(camera,function(){renderer.render(scene,camera)});}
   function tick(){if(!running)return;raf=requestAnimationFrame(tick);step(0.016);draw();}
 
   const snap=+(new URLSearchParams(location.search).get('t')||0);

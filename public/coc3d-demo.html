@@ -47,7 +47,7 @@ const T={fog:null,dens:cur.dens,glowC:null,glowI:cur.glow[1],moteC:null,moteSpee
 function applyCSS(){sky.style.background=cur.sky;tint.style.background=cur.tint;tint.style.opacity=cur.tintO;lt.textContent=cur.name;lt.style.color=cur.lt;ls.textContent=cur.tag;}
 let setState=(k)=>{cur=STATES[k];applyCSS();document.querySelectorAll('#bar button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));};
   window.addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='scene'&&STATES[d.state]){setState(d.state);}});
-  window.__tilt={x:0,y:0,tx:0,ty:0};window.addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='tilt'){window.__tilt.tx=Math.max(-1,Math.min(1,+d.x||0));window.__tilt.ty=Math.max(-1,Math.min(1,+d.y||0));}});
+  window.__orb={y:0,p:0,ty:0,tp:0};addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='orbit'){__orb.ty=Math.max(-1.1,Math.min(1.1,+d.yaw||0));__orb.tp=Math.max(-.4,Math.min(.4,+d.pitch||0));}});window.__orbR=function(cam,f){var o=__orb;o.y+=(o.ty-o.y)*.12;o.p+=(o.tp-o.p)*.12;if(Math.abs(o.y)+Math.abs(o.p)<1e-4){f();return;}var q=cam.quaternion.clone();cam.rotateY(o.y);cam.rotateX(o.p);f();cam.quaternion.copy(q);};window.__tilt={x:0,y:0,tx:0,ty:0};window.addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='tilt'){window.__tilt.tx=Math.max(-1,Math.min(1,+d.x||0));window.__tilt.ty=Math.max(-1,Math.min(1,+d.y||0));}});
   if(/auto/.test(location.search+location.hash)){var _ord=['explore','investigate','cosmic','monster','combat','ending'],_ai=0;setInterval(function(){_ai=(_ai+1)%_ord.length;setState(_ord[_ai]);},60000);}
 const L={explore:'探索',investigate:'调查',combat:'战斗',monster:'怪物现身',cosmic:'宇宙恐怖',ending:'结局'};
 const bar=document.getElementById('bar');
@@ -320,7 +320,7 @@ try {
     lurkers.forEach(function(L){var o=0.5+0.5*Math.sin(t*0.7+L.userData.ph);var v=o>0.82?(o-0.82)/0.18:0;L.userData.e1.opacity=v;L.userData.e2.opacity=v;});
     weeds.rotation.z=Math.sin(t*0.6)*0.015;
     var TL=window.__tilt;if(TL){TL.x+=(TL.tx-TL.x)*0.08;TL.y+=(TL.ty-TL.y)*0.08;camera.position.x+=TL.x*3.2;camera.position.y+=TL.y*1.6;}
-    camera.lookAt((TL?TL.x*1.2:0),2.8+swirl*Math.sin(t)*0.6+(TL?TL.y*0.6:0),-16);if(composer){composer.render();}else{renderer.render(scene,camera);}
+    camera.lookAt((TL?TL.x*1.2:0),2.8+swirl*Math.sin(t)*0.6+(TL?TL.y*0.6:0),-16);if(composer){__orbR(camera,function(){composer.render()});}else{__orbR(camera,function(){renderer.render(scene,camera)});}
   }
   tick();
 } catch(e){const el=document.getElementById('err');el.style.display='block';el.textContent='3D 层未启动：'+e.message;const l=document.getElementById('load');if(l)l.style.display='none';}

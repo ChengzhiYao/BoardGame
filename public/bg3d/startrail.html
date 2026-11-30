@@ -23,7 +23,7 @@
 /* 星轨:荒原上的远古巨石阵(立石 + 横梁 + 中央三石塔)、一棵扭曲的孤树;整片星空绕天极旋转画出同心彩色星轨(穹顶 shader),
    天极一颗亮星;地上发青绿荧光的苔藓与蘑菇在"呼吸";巨石中央一圈若隐若现的符文圆环;偶尔一颗流星;低雾、远山剪影。
    与 halloween.html 同一套做法:Three r128 + UnrealBloom + 电影感后期;接收 postMessage {type:'tilt'}。 */
-window.__tilt={x:0,y:0,tx:0,ty:0};
+window.__orb={y:0,p:0,ty:0,tp:0};addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='orbit'){__orb.ty=Math.max(-1.1,Math.min(1.1,+d.yaw||0));__orb.tp=Math.max(-.4,Math.min(.4,+d.pitch||0));}});window.__orbR=function(cam,f){var o=__orb;o.y+=(o.ty-o.y)*.12;o.p+=(o.tp-o.p)*.12;if(Math.abs(o.y)+Math.abs(o.p)<1e-4){f();return;}var q=cam.quaternion.clone();cam.rotateY(o.y);cam.rotateX(o.p);f();cam.quaternion.copy(q);};window.__tilt={x:0,y:0,tx:0,ty:0};
 addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='tilt'){__tilt.tx=Math.max(-1,Math.min(1,+d.x||0));__tilt.ty=Math.max(-1,Math.min(1,+d.y||0));}});
 try{
   if(typeof THREE==='undefined')throw new Error('Three.js 未能加载');
@@ -318,7 +318,7 @@ try{
     camera.lookAt(CAM.lx+TL.x*1.2,CAM.ly+TL.y*0.6,CAM.lz);
     if(cinePass)cinePass.uniforms.time.value=t;
   }
-  function draw(){if(composer)composer.render();else renderer.render(scene,camera);}
+  function draw(){if(composer)__orbR(camera,function(){composer.render()});else __orbR(camera,function(){renderer.render(scene,camera)});}
   function tick(){if(!running)return;raf=requestAnimationFrame(tick);step(0.016);draw();}
 
   const snap=+(new URLSearchParams(location.search).get('t')||0);

@@ -17,6 +17,8 @@ import EmailLogin from '@/components/EmailLogin';
 import { HomeTopBar, GameGrid, GameSheet, ResumeRooms, SectionLabel, TILE } from '@/components/HomeHub';
 import { type GM } from '@/components/GameShowcase';
 import { BGS } from '@/lib/progress';
+import FloatSpace, { useSpaceMode } from '@/components/FloatSpace';
+import DesktopApp from '@/components/DesktopApp';
 
 type Hist = { id: string; name: string; mode: GM; at: string; mins: number; people: number; ending: string };
 
@@ -37,6 +39,8 @@ export default function PlayHub() {
   const bgSrc = useHomeBgSrc();
   // 背景要看得见:顶部基本不压暗,往下滚才逐渐压暗;「看看背景」藏起整页(含侧边好友栏)
   const [peek, setPeek] = useState(false);
+  const space = useSpaceMode();
+  const [tidy, setTidy] = useState(0);
   const [dim, setDim] = useState(0);
   useEffect(() => {
     const on = () => setDim(Math.max(0, Math.min(1, (window.scrollY - window.innerHeight * 0.15) / (window.innerHeight * 0.7))));
@@ -90,45 +94,8 @@ export default function PlayHub() {
   const when = (iso: string) => { const d = new Date(iso); const days = Math.floor((Date.now() - d.getTime()) / 86400000); return days < 1 ? (en ? 'Today' : '今天') : days < 2 ? (en ? 'Yesterday' : '昨天') : d.toLocaleDateString(en ? 'en-US' : 'zh-CN', { month: 'short', day: 'numeric' }); };
   const shownHist = (hist || []).slice(0, showAll ? 20 : 5);
 
-  return (
-    <main className="min-h-screen flex flex-col items-center">
-      <style>{`body[data-peek] *{visibility:hidden}body[data-peek] .mn-keep,body[data-peek] .mn-keep *{visibility:visible}`}</style>
-      <iframe ref={bgRef} src={bgSrc} title="" aria-hidden tabIndex={-1} className="mn-keep fixed inset-0 w-full h-full border-0 pointer-events-none -z-20" />
-      <div className="fixed inset-0 pointer-events-none -z-10" style={{ background: 'linear-gradient(to bottom, rgba(12,13,16,.12), rgba(12,13,16,.22) 35%, rgba(12,13,16,.5) 75%, rgba(12,13,16,.7))' }} />
-      <div className="fixed inset-0 pointer-events-none -z-10" style={{ background: 'rgba(12,13,16,.6)', opacity: dim, transition: 'opacity .25s linear' }} />
-      {!peek && (
-        <button onClick={() => setPeek(true)} className="fixed z-30 right-4 flex items-center gap-2 h-9 pl-3 pr-3.5 rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-[12px] tracking-[.08em] text-parchment/80 hover:text-parchment" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 18px)' }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
-          {en ? 'View scene' : '看看背景'}
-        </button>
-      )}
-      {peek && (
-        <div className="mn-keep fixed inset-0 z-[80] cursor-pointer" onClick={() => setPeek(false)}>
-          <div className="absolute left-0 right-0 flex flex-col items-center gap-2" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
-            <div className="px-4 py-2 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-[13px] text-parchment/90 tracking-[.1em]">
-              {bgName}
-              <a href="/me" onClick={(e) => e.stopPropagation()} className="ml-3 text-[#c9a96e] border-b border-[#c9a96e]/40">{en ? 'Change' : '换一个'}</a>
-            </div>
-            <div className="text-[11px] tracking-[.2em] text-parchment/50">{en ? 'Tap anywhere to return' : '点任意处返回'}</div>
-          </div>
-        </div>
-      )}
-      <HomeTopBar lang={lang} home="/play" onLang={(l) => { setClientLang(l); setLang(l); }} account={acct}
-        onLogin={() => setLoginGate(true)}
-        onLogout={async () => { await signOut(); window.location.href = en ? '/en' : '/zh'; }}
-        menu={[
-          ...(acct?.loggedIn ? [{ label: en ? 'My account' : '我的账号', href: '/account', icon: 'account' as const, group: 1 }] : []),
-          ...(acct?.loggedIn ? [{ label: en ? 'My collection' : '我的收藏', href: '/me', icon: 'trophy' as const, group: 1 }] : []),
-          { label: en ? 'Daily Soup' : '每日一汤', href: '/daily', icon: 'play' as const, group: 1 },
-          { label: en ? 'Leaderboard' : '排行榜', href: '/ranks', icon: 'trophy' as const, group: 1 },
-          { label: en ? 'Tonight’s Ghost Story' : '今夜怪谈', href: '/tonight', icon: 'music' as const, group: 1 },
-          { label: en ? 'Prices & my games' : '价格与局数', href: '/upgrade', icon: 'price' as const, group: 1 },
-          { label: en ? 'About MystNight' : '关于谜夜', href: en ? '/en?landing=1' : '/zh?landing=1', icon: 'about' as const, group: 2 },
-          { label: en ? 'Music' : '音乐', href: '/music', icon: 'music' as const, group: 3 },
-          { label: en ? 'Blog' : '博客', href: en ? '/en/blog' : '/zh/blog', icon: 'blog' as const, group: 3 },
-        ]} />
-
-      <div className="w-full max-w-3xl px-4 sm:px-6 flex flex-col gap-6 sm:gap-8 pb-20" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 72px)' }}>
+  const helloNode = (
+<>
         {/* 问候 + 我的额度 */}
         <section className="relative">
           {acct?.loggedIn && <div className="absolute right-0 top-0 flex items-start gap-3"><QuestButton en={en} /><CheckinButton en={en} /></div>}
@@ -150,18 +117,35 @@ export default function PlayHub() {
           )}
         </section>
 
+</>
+  );
+  const liveNode = (<div className="flex flex-col gap-6">
         <ResumeRooms lang={lang} heading={en ? 'In progress' : '进行中'} />
 
         <OpenRooms en={en} onLogin={() => setLoginGate(true)} />
 
+  </div>);
+  const startNode = (
+<>
         <section>
           <SectionLabel>{en ? 'Start a game' : '开一局'}</SectionLabel>
           <div className="mb-3 space-y-2.5"><DailyCard en={en} /><TonightCard en={en} /><RanksCard en={en} /></div>
           {!acct?.whitelisted && <div className="mb-3"><PartyPass en={en} until={acct?.partyUntil} /></div>}
+        </section>
+</>
+  );
+  const gridNode = (
+<>
+        <section>
+          <SectionLabel>{en ? 'Games' : '玩法'}</SectionLabel>
           <GameGrid lang={lang} onPick={(g) => (g === 'market' ? router.push('/market') : setPicked(g))} />
           {err && <p className="mt-2 text-sm text-[#e06060]">{err}</p>}
         </section>
 
+</>
+  );
+  const playedNode = (
+<>
         <section>
           <SectionLabel right={(hist?.length || 0) > 5 ? <button onClick={() => setShowAll((v) => !v)} className="text-[12px] text-parchment/50 hover:text-parchment shrink-0">{showAll ? (en ? 'Less' : '收起') : (en ? `All ${hist!.length}` : `全部 ${hist!.length} 局`)}</button> : null}>
             {en ? 'Played' : '玩过的局'}
@@ -199,6 +183,66 @@ export default function PlayHub() {
           </div>
         </section>
 
+</>
+  );
+
+  return (
+    <main className="min-h-screen flex flex-col items-center">
+      <style>{`body[data-peek] *{visibility:hidden}body[data-peek] .mn-keep,body[data-peek] .mn-keep *{visibility:visible}`}</style>
+      <iframe ref={bgRef} src={bgSrc} title="" aria-hidden tabIndex={-1} className="mn-keep fixed inset-0 w-full h-full border-0 pointer-events-none -z-20" />
+      <div className="fixed inset-0 pointer-events-none -z-10" style={{ background: 'linear-gradient(to bottom, rgba(12,13,16,.12), rgba(12,13,16,.22) 35%, rgba(12,13,16,.5) 75%, rgba(12,13,16,.7))' }} />
+      <div className="fixed inset-0 pointer-events-none -z-10" style={{ background: 'rgba(12,13,16,.6)', opacity: dim, transition: 'opacity .25s linear' }} />
+      {!peek && (
+        <button onClick={() => setPeek(true)} className="fixed z-30 right-4 flex items-center gap-2 h-9 pl-3 pr-3.5 rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-[12px] tracking-[.08em] text-parchment/80 hover:text-parchment" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 18px)' }}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+          {en ? 'View scene' : '看看背景'}
+        </button>
+      )}
+      {!peek && space && (
+        <button onClick={() => setTidy((n) => n + 1)} title={en ? 'Put every panel back in place' : '把所有面板放回原位'} className="fixed z-30 right-[132px] flex items-center gap-2 h-9 pl-3 pr-3.5 rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-[12px] tracking-[.08em] text-parchment/80 hover:text-parchment" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 18px)' }}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+          {en ? 'Tidy up' : '整理'}
+        </button>
+      )}
+      {!peek && space && <DesktopApp en={en} right={226} />}
+      {peek && (
+        <div className="mn-keep fixed inset-0 z-[80] cursor-pointer" onClick={() => setPeek(false)}>
+          <div className="absolute left-0 right-0 flex flex-col items-center gap-2" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
+            <div className="px-4 py-2 rounded-full bg-black/40 backdrop-blur-md border border-white/15 text-[13px] text-parchment/90 tracking-[.1em]">
+              {bgName}
+              <a href="/me" onClick={(e) => e.stopPropagation()} className="ml-3 text-[#c9a96e] border-b border-[#c9a96e]/40">{en ? 'Change' : '换一个'}</a>
+            </div>
+            <div className="text-[11px] tracking-[.2em] text-parchment/50">{en ? 'Tap anywhere to return' : '点任意处返回'}</div>
+          </div>
+        </div>
+      )}
+      <HomeTopBar lang={lang} home="/play" onLang={(l) => { setClientLang(l); setLang(l); }} account={acct}
+        onLogin={() => setLoginGate(true)}
+        onLogout={async () => { await signOut(); window.location.href = en ? '/en' : '/zh'; }}
+        menu={[
+          ...(acct?.loggedIn ? [{ label: en ? 'My account' : '我的账号', href: '/account', icon: 'account' as const, group: 1 }] : []),
+          ...(acct?.loggedIn ? [{ label: en ? 'My collection' : '我的收藏', href: '/me', icon: 'trophy' as const, group: 1 }] : []),
+          { label: en ? 'Daily Soup' : '每日一汤', href: '/daily', icon: 'play' as const, group: 1 },
+          { label: en ? 'Leaderboard' : '排行榜', href: '/ranks', icon: 'trophy' as const, group: 1 },
+          { label: en ? 'Tonight’s Ghost Story' : '今夜怪谈', href: '/tonight', icon: 'music' as const, group: 1 },
+          { label: en ? 'Prices & my games' : '价格与局数', href: '/upgrade', icon: 'price' as const, group: 1 },
+          { label: en ? 'About MystNight' : '关于谜夜', href: en ? '/en?landing=1' : '/zh?landing=1', icon: 'about' as const, group: 2 },
+          { label: en ? 'Music' : '音乐', href: '/music', icon: 'music' as const, group: 3 },
+          { label: en ? 'Blog' : '博客', href: en ? '/en/blog' : '/zh/blog', icon: 'blog' as const, group: 3 },
+        ]} />
+
+      <div className={space ? "w-full pb-10" : "w-full max-w-3xl px-4 sm:px-6 flex flex-col gap-6 sm:gap-8 pb-20"} style={{ paddingTop: 'calc(env(safe-area-inset-top) + 72px)' }}>
+        {space ? (
+          <FloatSpace resetSignal={tidy} items={[
+            { id: 'hello', col: 0, node: <div className="rounded-2xl bg-[#0b0c0f]/55 backdrop-blur-md border border-[#d8c7a8]/[0.12] px-5 py-4">{helloNode}</div> },
+            { id: 'live', col: 0, node: liveNode },
+            { id: 'start', col: 0, node: startNode },
+            { id: 'grid', col: 1, node: gridNode },
+            { id: 'played', col: 1, node: playedNode },
+          ]} />
+        ) : (<>
+          {helloNode}{liveNode}{startNode}{gridNode}{playedNode}
+        </>)}
         <footer className="flex items-center justify-center gap-5 text-[12px] text-parchment/35 pt-2">
           <a href={en ? '/en?landing=1' : '/zh?landing=1'} className="hover:text-parchment/70">{en ? 'About MystNight' : '关于谜夜'}</a>
           <a href="/upgrade" className="hover:text-parchment/70">{en ? 'Prices' : '价格'}</a>

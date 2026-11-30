@@ -44,6 +44,7 @@ export default function InstallPWA() {
 
     const onBIP = (e: Event) => {
       e.preventDefault();
+      (window as any).__mnBIP = e; // 大厅的「下载电脑版」按钮也要用
       setDeferred(e as BIPEvent);
       setShow(true);
     };

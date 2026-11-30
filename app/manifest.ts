@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'MystNight',
-    short_name: 'MystNight',
+    name: '谜夜 MystNight',
+    short_name: '谜夜',
     description: 'AI-hosted murder mysteries & party games for you and your friends.',
     start_url: '/',
     scope: '/',

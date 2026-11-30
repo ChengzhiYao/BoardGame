@@ -579,7 +579,7 @@ export default function FriendDock() {
   function toggleCl() { setLfgOpen(false); setClOpen((v) => { const nv = !v; if (nv) { setOpen(false); setBellOpen(false); markClSeen(); } return nv; }); }
 
   return (
-    <div data-dock-theme="cthulhu" className={isDesktop ? 'fixed z-40 text-parchment flex flex-col gap-2 w-72 overflow-y-auto' : inRoom ? 'mn-dock-room fixed right-[52px] top-[max(10px,env(safe-area-inset-top))] z-[55] text-parchment flex flex-col items-end' : 'fixed bottom-3 right-3 z-40 text-parchment'} style={isDesktop ? { left: dockPos.x, top: dockPos.y, maxHeight: `calc(100vh - ${dockPos.y + 12}px)` } : undefined}>
+    <div data-dock-theme="cthulhu" className={isDesktop ? 'fixed z-40 text-parchment flex flex-col gap-2 w-72 overflow-y-auto overflow-x-hidden no-scrollbar pb-3' : inRoom ? 'mn-dock-room fixed right-[52px] top-[max(10px,env(safe-area-inset-top))] z-[55] text-parchment flex flex-col items-end' : 'fixed bottom-3 right-3 z-40 text-parchment'} style={isDesktop ? { left: dockPos.x, top: dockPos.y, maxHeight: `calc(100vh - ${dockPos.y + 12}px)` } : undefined}>
       {/* 克苏鲁主题:标题字微微扭动 */}
       <svg width="0" height="0" className="absolute" aria-hidden><filter id="dk-warp"><feTurbulence type="fractalNoise" baseFrequency="0.035 0.08" numOctaves="2" seed="4"><animate attributeName="baseFrequency" dur="9s" values="0.035 0.08;0.05 0.11;0.035 0.08" repeatCount="indefinite" /></feTurbulence><feDisplacementMap in="SourceGraphic" scale="3.5" /></filter></svg>
       {isDesktop && dockMin ? (

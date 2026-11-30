@@ -263,3 +263,15 @@ body:has(.mn-exit) .mn-stepbar { padding-left: 88px; }
 [data-dock-theme="cthulhu"] .mn-dk-tent { overflow: visible !important; }
 [data-dock-theme="cthulhu"] .mn-dk-tent > .mn-dk-band { border-radius: 15px 15px 0 0; }
 
+
+/* 克苏鲁主题:去掉粗滚动条(外层完全隐藏,面板内细黄铜条);标签更醒目 */
+[data-dock-theme="cthulhu"] *::-webkit-scrollbar { width: 4px; height: 0; }
+[data-dock-theme="cthulhu"] *::-webkit-scrollbar-track { background: transparent; }
+[data-dock-theme="cthulhu"] *::-webkit-scrollbar-thumb { background: rgba(160,138,85,.35); border-radius: 4px; }
+[data-dock-theme="cthulhu"] * { scrollbar-width: thin; scrollbar-color: rgba(160,138,85,.35) transparent; }
+[data-dock-theme="cthulhu"].no-scrollbar, [data-dock-theme="cthulhu"] .no-scrollbar { scrollbar-width: none; }
+[data-dock-theme="cthulhu"].no-scrollbar::-webkit-scrollbar, [data-dock-theme="cthulhu"] .no-scrollbar::-webkit-scrollbar { display: none; }
+[data-dock-theme="cthulhu"] .mn-dk-head button { color: rgba(236,222,186,.72) !important; font-size: 14.5px; font-weight: 600; text-shadow: 0 1px 0 rgba(0,0,0,.85); transition: color .2s, text-shadow .2s; }
+[data-dock-theme="cthulhu"] .mn-dk-head button:hover { color: #f6ead0 !important; }
+[data-dock-theme="cthulhu"] .mn-dk-head button.font-medium { color: #fff3d2 !important; text-shadow: 0 1px 0 #000, 0 0 10px rgba(127,196,160,.75), 0 0 2px rgba(127,196,160,.6); }
+[data-dock-theme="cthulhu"] .mn-dk-head svg { color: rgba(236,222,186,.6); }

@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   const client = new OpenAI({ apiKey: key });
   // 不用模型自带的透明背景:它会把白色的地方(小幽灵的身体、眼睛高光)也一起挖空。
   // 改成纯洋红底(三个角色都没有这个颜色),开发者再从四边把洋红抠掉。
-  const opts = { model: 'gpt-image-1-mini', size: '1024x1024', quality: 'high', background: 'opaque', output_format: 'png' };
+  const opts = { model: 'gpt-image-2', size: '1024x1024', quality: 'high', background: 'opaque', output_format: 'png' };
   const BG = ' BACKGROUND: one flat solid pure magenta color #FF00FF filling the whole canvas edge to edge, no gradient, no pattern, no shadow, no floor.';
   try {
     let res: any; let k: string;

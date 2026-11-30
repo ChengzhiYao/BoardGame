@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     if (up.error) throw new Error(up.error.message);
     const { data: pub } = store(admin).from('scene-images').getPublicUrl(path);
     await admin.from('jbs_characters').update({ avatar_url: pub.publicUrl }).eq('id', c.id);
-    await admin.from('api_usage').insert({ room_id: roomId, kind: 'image', model: process.env.IMAGE_MODEL || 'gpt-image-1-mini', image_count: 1, cost: 0.005 });
+    await admin.from('api_usage').insert({ room_id: roomId, kind: 'image', model: process.env.IMAGE_MODEL || 'gpt-image-2', image_count: 1, cost: 0.005 });
   }));
   let done = 0;
   results.forEach((r, i) => { if (r.status === 'fulfilled') done++; else errors.push(`${todo[i].name}: ${r.reason?.message || r.reason}`); });

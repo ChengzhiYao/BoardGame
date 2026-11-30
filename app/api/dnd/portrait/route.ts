@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     if (up.error) throw new Error(up.error.message);
     const { data: pub } = store(admin).from('scene-images').getPublicUrl(path);
     await mutateState(admin, roomId, (s) => { if (s.chars[me.seat]) s.chars[me.seat].avatar = `${pub.publicUrl}?t=${Date.now()}`; return { ok: true }; });
-    await admin.from('api_usage').insert({ room_id: roomId, kind: 'image', model: process.env.IMAGE_MODEL || 'gpt-image-1-mini', image_count: 1, cost: 0.005 });
+    await admin.from('api_usage').insert({ room_id: roomId, kind: 'image', model: process.env.IMAGE_MODEL || 'gpt-image-2', image_count: 1, cost: 0.005 });
     return NextResponse.json({ ok: true });
   } catch (e: any) {
     await admin.from('error_logs').insert({ room_id: roomId, scope: 'image', message: 'DnD肖像:' + e.message });

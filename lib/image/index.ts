@@ -19,8 +19,9 @@ export async function generateImage(prompt: string, opts: ImageOpts = {}): Promi
   if (!(process.env.IMAGE_API_KEY || process.env.OPENAI_API_KEY)) {
     throw new Error('未配置 OPENAI_API_KEY（或 IMAGE_API_KEY），无法生成图片');
   }
-  // 只用最便宜的 mini；失败就不画，不再自动退到贵 2~8 倍的 gpt-image-1 / dall-e-3
-  const models = [process.env.IMAGE_MODEL || 'gpt-image-1-mini'];
+  // OpenAI 在 2026-12-01 下线 gpt-image-1-mini。改用 gpt-image-2（low 档一张约 $0.006,和 mini 差不多）,
+  // 不行再试同价的 gpt-image-2.5-flare;都失败就不画。不会退到更贵的档位。
+  const models = Array.from(new Set([process.env.IMAGE_MODEL || 'gpt-image-2', 'gpt-image-2', 'gpt-image-2.5-flare']));
   let lastErr: any = null;
   for (const model of models) {
     try {

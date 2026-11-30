@@ -309,6 +309,7 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
         )}
         {messages.filter((m) => m.payload?.type !== 'soup_surface').map((m) => <SoupMsg key={m.id} m={m} mine={m.sender_player_id === props.myPlayerId} who={nameOf(m.sender_player_id)} />)}
         {ended && daily && isHost && <DailyResult en={en} />}
+        {ended && !daily && <SoupEnd en={en} solved={solvedIt} questions={qCount} hints={hintsUsed} grid={messages.filter((m) => m.sender_type === 'kp' && m.payload?.type === 'soup_answer' && m.payload?.verdict).map((m) => ({ '是': '🟩', '不是': '🟥', '无关': '⬜', '是也不是': '🟨' } as any)[m.payload.verdict] || '⬜').join('') + (solvedIt ? '✅' : '')} />}
         {busy && <div className="flex justify-center py-2"><span className="inline-flex gap-1.5">{[0, 1, 2].map((d) => <span key={d} className="w-1.5 h-1.5 rounded-full bg-[#c9a96e]/70 animate-bounce" style={{ animationDelay: `${d * 140}ms` }} />)}</span></div>}
         <div ref={bottomRef} />
       </div>
@@ -446,6 +447,42 @@ function SoupOptRow({ label, value, set, opts }: { label: string; value: string;
     <div>
       <div className="text-[12px] tracking-wider text-parchment/45 mb-1.5">{label}</div>
       <Seg items={opts.map((o) => o[1])} active={Math.max(0, opts.findIndex((o) => o[0] === value))} onPick={(i) => set(opts[i][0])} />
+    </div>
+  );
+}
+
+// 普通海龟汤结束:晒成绩卡(不剧透) + 顺手推一下剧本杀
+function SoupEnd({ en, solved, questions, hints, grid }: { en: boolean; solved: boolean; questions: number; hints: number; grid: string }) {
+  const [busy, setBusy] = useState(false);
+  async function share() {
+    setBusy(true);
+    const t = solved ? (en ? `Cracked a lateral-thinking puzzle in ${questions} questions on MystNight. Can you beat me? mystnight.com` : `我在谜夜 ${questions} 问喝完了一碗海龟汤,你能更快吗? mystnight.com`) : (en ? `This MystNight puzzle beat me. Try it: mystnight.com` : `这碗海龟汤把我难住了,你来试试? mystnight.com`);
+    try {
+      const { renderDailyCard } = await import('@/lib/soup/shareCard');
+      const blob = await renderDailyCard({ room: true, no: 0, solved, questions, hints, grid, en });
+      const nav: any = navigator; let done = false;
+      if (blob) {
+        const file = new File([blob], 'mystnight-soup.png', { type: 'image/png' });
+        if (nav.canShare?.({ files: [file] })) { try { await nav.share({ files: [file], text: t }); done = true; } catch (e: any) { if (e?.name === 'AbortError') { setBusy(false); return; } } }
+        if (!done && !nav.share) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); try { await navigator.clipboard.writeText(t); } catch {} toast(en ? 'Card saved & text copied' : '成绩卡已保存,文字也复制好了', 'info'); done = true; }
+      }
+      if (!done && nav.share) { try { await nav.share({ text: t }); done = true; } catch (e: any) { if (e?.name === 'AbortError') { setBusy(false); return; } } }
+      if (!done) { await navigator.clipboard.writeText(t); toast(en ? 'Copied — paste it anywhere' : '已复制,去群里贴一下', 'info'); }
+    } catch {}
+    setBusy(false);
+  }
+  function tryJbs() {
+    try { localStorage.setItem('pendingGame', JSON.stringify({ mode: 'jbs', language: en ? 'en' : 'zh', ts: Date.now() })); } catch {}
+    location.href = '/play';
+  }
+  return (
+    <div className="rounded-xl border border-[#c9a96e]/25 bg-[#0b0c0f]/70 p-4 space-y-3">
+      <div className="font-serif text-[18px] text-[#efe6d2]">{solved ? (en ? `Solved in ${questions} questions` : `${questions} 问喝完这碗汤`) : (en ? 'Not this time' : '这碗没喝完')}{hints ? <span className="text-[12px] text-parchment/45">{en ? ` · ${hints} hint${hints > 1 ? 's' : ''}` : ` · 用了 ${hints} 个提示`}</span> : null}</div>
+      <button onClick={share} disabled={busy} className="w-full h-10 rounded-xl bg-[#8fd3b8]/20 border border-[#8fd3b8]/40 text-[#e6f5ef] text-[14px] disabled:opacity-50">{busy ? '…' : en ? 'Share card (no spoilers)' : '晒成绩卡(不剧透)'}</button>
+      <button onClick={tryJbs} className="w-full text-left rounded-xl border border-white/10 px-3.5 py-3 hover:border-[#c9a96e]/40">
+        <div className="text-[14px] text-[#efe6d2]">{en ? 'Liked the deduction? Try a murder mystery →' : '喜欢推理?试试剧本杀 →'}</div>
+        <div className="text-[12px] text-parchment/50 mt-0.5">{en ? 'An AI host runs a whole case — you, a friend, or AI suspects.' : 'AI 主持一整个案子,一个人带 AI 嫌疑人也能开,叫上朋友更好玩。'}</div>
+      </button>
     </div>
   );
 }

@@ -473,9 +473,9 @@ export default function FriendDock() {
           </div>
   );
   const lfgBody = (
-    <div className="w-72 rounded-2xl mn-dk overflow-hidden flex flex-col max-h-[42vh]">
-      <div className="flex items-center justify-between px-3 py-2 border-b mn-dk-line text-sm shrink-0">
-        <span className="text-parchment/80">{L('找队友', 'Find players')}</span>
+    <div className="w-72 rounded-2xl mn-dk mn-dk-tent overflow-hidden flex flex-col max-h-[42vh]">
+      <div className="mn-dk-band flex items-center justify-between px-3 py-2 border-b mn-dk-line text-sm shrink-0">
+        <span className="mn-dk-title text-parchment/80">{L('找队友', 'Find players')}</span>
         <button onClick={() => setLfgForm((v) => !v)} className="text-xs px-2 py-0.5 rounded-xl mn-dk-btn">{lfgForm ? L('取消', 'Cancel') : L('＋ 发公告', '+ Post')}</button>
       </div>
       {lfgForm && (
@@ -486,7 +486,7 @@ export default function FriendDock() {
           <button onClick={createLfg} className="w-full py-1.5 rounded-xl bg-[#c9a96e]/20 hover:bg-white/10 text-parchment text-xs">{L('发布公告', 'Post')}</button>
         </div>
       )}
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-2.5">
+      <div className="flex-1 min-h-0 overflow-y-auto px-3 pt-2 pb-12 space-y-2.5">
         {lfg.length === 0 && <div className="text-xs text-parchment/35 py-8 text-center">{L('还没有组队公告 · 发一个吧', 'No posts yet · create one')}</div>}
         {lfg.map((post) => (
           <div key={post.id} className="mn-dk-card rounded-xl px-2.5 py-2">
@@ -536,9 +536,9 @@ export default function FriendDock() {
     </div>
   );
   const changelogBody = (
-    <div onClick={() => clHasNew && markClSeen()} className="w-72 rounded-2xl mn-dk overflow-hidden flex flex-col max-h-[38vh]">
-      <div className="flex items-center justify-between px-3 py-2 border-b mn-dk-line text-sm shrink-0">
-        <span className="text-parchment/80 flex items-center gap-1.5">{L('更新公告', "What's new")}{clHasNew && <span className="text-[9px] px-1 py-0.5 rounded-xl bg-[#7d1d1d] text-parchment">NEW</span>}</span>
+    <div onClick={() => clHasNew && markClSeen()} className="w-72 rounded-2xl mn-dk mn-dk-tent r overflow-hidden flex flex-col max-h-[38vh]">
+      <div className="mn-dk-band flex items-center justify-between px-3 py-2 border-b mn-dk-line text-sm shrink-0">
+        <span className="mn-dk-title text-parchment/80 flex items-center gap-1.5">{L('更新公告', "What's new")}{clHasNew && <span className="text-[9px] px-1 py-0.5 rounded-xl bg-[#7d1d1d] text-parchment">NEW</span>}</span>
         {clAdmin && <button onClick={(e) => { e.stopPropagation(); setClForm((v) => !v); }} className="text-xs px-2 py-0.5 rounded-xl mn-dk-btn">{clForm ? L('取消', 'Cancel') : L('＋ 发布', '+ Post')}</button>}
       </div>
       {clForm && clAdmin && (
@@ -548,7 +548,7 @@ export default function FriendDock() {
           <button onClick={createCl} className="w-full py-1.5 rounded-xl bg-[#c9a96e]/20 hover:bg-white/10 text-parchment text-xs">{L('发布更新', 'Publish')}</button>
         </div>
       )}
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 py-1">
+      <div className="flex-1 min-h-0 overflow-y-auto px-3 pt-1 pb-12">
         {changelog.length === 0 && <div className="text-xs text-parchment/35 py-8 text-center">{L('暂无更新', 'No updates yet')}</div>}
         {changelog.map((e) => {
           const open = clOpenId === e.id;
@@ -580,6 +580,8 @@ export default function FriendDock() {
 
   return (
     <div data-dock-theme="cthulhu" className={isDesktop ? 'fixed z-40 text-parchment flex flex-col gap-2 w-72 overflow-y-auto' : inRoom ? 'mn-dock-room fixed right-[52px] top-[max(10px,env(safe-area-inset-top))] z-[55] text-parchment flex flex-col items-end' : 'fixed bottom-3 right-3 z-40 text-parchment'} style={isDesktop ? { left: dockPos.x, top: dockPos.y, maxHeight: `calc(100vh - ${dockPos.y + 12}px)` } : undefined}>
+      {/* 克苏鲁主题:标题字微微扭动 */}
+      <svg width="0" height="0" className="absolute" aria-hidden><filter id="dk-warp"><feTurbulence type="fractalNoise" baseFrequency="0.035 0.08" numOctaves="2" seed="4"><animate attributeName="baseFrequency" dur="9s" values="0.035 0.08;0.05 0.11;0.035 0.08" repeatCount="indefinite" /></feTurbulence><feDisplacementMap in="SourceGraphic" scale="3.5" /></filter></svg>
       {isDesktop && dockMin ? (
         <button onClick={() => setDockMin(false)} title="展开社交面板" className="relative w-12 h-12 rounded-full mn-dk-orb flex items-center justify-center">
           {anyOnline && <span className="absolute inset-0 rounded-full border-2 border-green-400/70 animate-ping pointer-events-none" />}
@@ -589,7 +591,7 @@ export default function FriendDock() {
       ) : (<>
       {(open || isDesktop) && (
         <div className={`${isDesktop ? 'w-72 max-h-[50%] overflow-y-auto shrink-0' : 'mb-2 w-72 overflow-hidden'} rounded-2xl mn-dk`}>
-          <div onPointerDown={startDrag} onPointerMove={onDragMove} onPointerUp={endDrag} className={`flex items-center gap-2 px-3 py-2 border-b mn-dk-line sticky top-0 mn-dk-head z-10 ${isDesktop ? 'cursor-move touch-none' : ''}`} title={isDesktop ? '按住拖动面板' : undefined}>
+          <div onPointerDown={startDrag} onPointerMove={onDragMove} onPointerUp={endDrag} className={`flex items-center gap-2 px-3 py-2 border-b mn-dk-line sticky top-0 mn-dk-head mn-dk-band z-10 ${isDesktop ? 'cursor-move touch-none' : ''}`} title={isDesktop ? '按住拖动面板' : undefined}>
             {isDesktop && <svg width="11" height="11" viewBox="0 0 10 16" fill="currentColor" className="text-parchment/40 shrink-0"><circle cx="2" cy="3" r="1.3" /><circle cx="8" cy="3" r="1.3" /><circle cx="2" cy="8" r="1.3" /><circle cx="8" cy="8" r="1.3" /><circle cx="2" cy="13" r="1.3" /><circle cx="8" cy="13" r="1.3" /></svg>}
             <div className="flex gap-2.5 text-[13px] flex-1 min-w-0 overflow-x-auto no-scrollbar whitespace-nowrap [&>button]:shrink-0">
               {isDesktop && showFriends && <button onClick={() => setTab('messages')} className={tab === 'messages' ? 'text-parchment font-medium' : 'text-parchment/40 hover:text-parchment'}>{L('消息', 'Messages')}{unseen > 0 && <span className="text-[#e06060]"> · {unseen}</span>}</button>}

@@ -64,6 +64,10 @@ export default function FriendDock() {
   const [open, setOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
   const inRoom = !!pathname && pathname.startsWith('/room/');
+  // 大厅电脑版的悬浮面板：在这里放「恢复默认 / 保存排版」两个小按钮
+  const [spaceOn, setSpaceOn] = useState(false);
+  useEffect(() => { const f = () => setSpaceOn(!!(window as any).__mnSpace); f(); window.addEventListener('mn-space', f); return () => window.removeEventListener('mn-space', f); }, []);
+  const layoutCmd = (a: 'reset' | 'save') => window.dispatchEvent(new CustomEvent('mn-layout', { detail: a }));
   const [dockMin, setDockMin] = useState(false);
   const [dockPos, setDockPos] = useState<{ x: number; y: number }>({ x: 12, y: 64 });
   const [myLoc, setMyLoc] = useState('');
@@ -597,6 +601,14 @@ export default function FriendDock() {
               {showOnline && <button onClick={() => setTab('online')} className={tab === 'online' ? 'text-parchment font-medium' : 'text-parchment/40 hover:text-parchment'}>{L('在线', 'Online')}{people.length > 0 && <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-400 ml-1 align-middle animate-pulse" />}{people.length > 0 && <span className="text-green-400"> {people.length}</span>}</button>}
               {showPlayers && <button onClick={() => { setTab('players'); setPeer(null); if (dir === null) loadDir(); }} className={tab === 'players' ? 'text-parchment font-medium' : 'text-parchment/40 hover:text-parchment'}>{L('玩家', 'Players')}{Object.keys(lobbyById).length > 0 && <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-400 ml-1 align-middle animate-pulse" />}</button>}
             </div>
+            {isDesktop && spaceOn && pathname === '/play' && <>
+              <button onClick={() => layoutCmd('reset')} title={L('恢复默认排版', 'Reset to default layout')} aria-label={L('恢复默认排版', 'Reset to default layout')} className="shrink-0 w-6 h-6 rounded-md flex items-center justify-center text-parchment/45 hover:text-parchment hover:bg-white/[0.06]">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+              </button>
+              <button onClick={() => layoutCmd('save')} title={L('保存现在的排版', 'Save this layout')} aria-label={L('保存现在的排版', 'Save this layout')} className="shrink-0 w-6 h-6 rounded-md flex items-center justify-center text-parchment/45 hover:text-parchment hover:bg-white/[0.06]">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><path d="M17 21v-8H7v8M7 3v5h8" /></svg>
+              </button>
+            </>}
             <button onClick={() => (isDesktop ? setDockMin(true) : setOpen(false))} className="text-parchment/50 hover:text-parchment text-base leading-none px-1" title={isDesktop ? '最小化' : undefined}>–</button>
           </div>
           {tab === 'messages' && isDesktop && messagesBody}

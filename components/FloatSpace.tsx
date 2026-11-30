@@ -2,7 +2,7 @@
 // 「我的大厅」电脑版：面板悬浮在 3D 背景里，像空间计算里的窗口一样随意拖动。
 // - 拖动面板任意位置都能拖（移动超过 5px 才算拖，不影响点击）；松手带惯性滑停
 // - 轻微上下漂浮 + 跟鼠标的 3D 视差倾斜；拖起时放大、阴影加深、置顶
-// - 每次打开都是排好的两列；拖动只在这次打开期间有效，「整理」一键复位
+// - 默认每次打开都是排好的两列；左侧面板右上角「保存排版」后，下次按保存的打开；「恢复默认」清掉
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export type FloatItem = { id: string; col: 0 | 1; node: React.ReactNode; depth?: number };
@@ -23,7 +23,8 @@ export function useSpaceMode() {
   return on;
 }
 
-function save(_p: Record<string, Pos>) {} // 不跨次保存：每次打开都是排好的
+const SAVED = 'mn_hall_saved_v1';
+function save(_p: Record<string, Pos>) {} // 拖动本身不存，只有点「保存排版」才存
 
 export default function FloatSpace({ items, resetSignal }: { items: FloatItem[]; resetSignal: number }) {
   const wrap = useRef<HTMLDivElement | null>(null);
@@ -39,9 +40,11 @@ export default function FloatSpace({ items, resetSignal }: { items: FloatItem[];
   useEffect(() => {
     reduce.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     try { localStorage.removeItem(KEY); } catch {} // 旧版本存过位置，清掉
+    try { const sv = JSON.parse(localStorage.getItem(SAVED) || 'null'); if (sv && typeof sv === 'object') setMoved(sv); } catch {}
+    (window as any).__mnSpace = true; window.dispatchEvent(new Event('mn-space'));
     const r = () => setVw(window.innerWidth);
     r(); window.addEventListener('resize', r);
-    return () => window.removeEventListener('resize', r);
+    return () => { window.removeEventListener('resize', r); (window as any).__mnSpace = false; window.dispatchEvent(new Event('mn-space')); };
   }, []);
   useEffect(() => { if (resetSignal) { setMoved({}); save({}); setLive({}); } }, [resetSignal]);
 
@@ -73,6 +76,18 @@ export default function FloatSpace({ items, resetSignal }: { items: FloatItem[];
     const p = live[id] || moved[id] || auto[id] || { x: colX[0], y: TOP };
     return { x: clampX(p.x), y: Math.max(TOP - 30, p.y) };
   };
+  const posRef = useRef(posOf); posRef.current = posOf;
+  const [toast, setToast] = useState('');
+  useEffect(() => {
+    const on = (e: any) => {
+      const a = e?.detail; const en = document.documentElement.lang === 'en';
+      if (a === 'reset') { setMoved({}); setLive({}); try { localStorage.removeItem(SAVED); } catch {} setToast(en ? 'Default layout restored' : '已恢复默认排版'); }
+      if (a === 'save') { const all: Record<string, Pos> = {}; for (const it of items) all[it.id] = posRef.current(it.id); setMoved(all); try { localStorage.setItem(SAVED, JSON.stringify(all)); } catch {} setToast(en ? 'Layout saved — it opens like this next time' : '已保存，下次打开就是现在的排版'); }
+    };
+    window.addEventListener('mn-layout', on);
+    return () => window.removeEventListener('mn-layout', on);
+  }, [items]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2200); return () => clearTimeout(t); }, [toast]);
   const bottom = Math.max(...items.map((it) => posOf(it.id).y + (heights[it.id] || 0)), 600) + 120;
 
   // 跟鼠标的视差：只改 CSS 变量，不重渲染
@@ -164,6 +179,7 @@ export default function FloatSpace({ items, resetSignal }: { items: FloatItem[];
         .mn-fp:hover{cursor:grab}.mn-fp.on,.mn-fp.on *{cursor:grabbing!important}
         @media (prefers-reduced-motion: reduce){.mn-fp .bob{animation:none}.mn-fp .tilt{transform:none}}
       `}</style>
+      {toast && <div className="fixed z-[95] left-1/2 -translate-x-1/2 top-20 px-4 py-2 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[13px] text-parchment/90">{toast}</div>}
       {items.map((it, i) => {
         const p = posOf(it.id);
         const dragging = !!live[it.id];

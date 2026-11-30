@@ -40,7 +40,6 @@ export default function PlayHub() {
   // 背景要看得见:顶部基本不压暗,往下滚才逐渐压暗;「看看背景」藏起整页(含侧边好友栏)
   const [peek, setPeek] = useState(false);
   const space = useSpaceMode();
-  const [tidy, setTidy] = useState(0);
   const [dim, setDim] = useState(0);
   useEffect(() => {
     const on = () => setDim(Math.max(0, Math.min(1, (window.scrollY - window.innerHeight * 0.15) / (window.innerHeight * 0.7))));
@@ -198,13 +197,8 @@ export default function PlayHub() {
           {en ? 'View scene' : '看看背景'}
         </button>
       )}
-      {!peek && space && (
-        <button onClick={() => setTidy((n) => n + 1)} title={en ? 'Put every panel back in place' : '把所有面板放回原位'} className="fixed z-30 right-[132px] flex items-center gap-2 h-9 pl-3 pr-3.5 rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-[12px] tracking-[.08em] text-parchment/80 hover:text-parchment" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 18px)' }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
-          {en ? 'Tidy up' : '整理'}
-        </button>
-      )}
-      {!peek && space && <DesktopApp en={en} right={226} />}
+
+      {!peek && space && <DesktopApp en={en} right={132} />}
       {peek && (
         <div className="mn-keep fixed inset-0 z-[80] cursor-pointer" onClick={() => setPeek(false)}>
           <div className="absolute left-0 right-0 flex flex-col items-center gap-2" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}>
@@ -233,7 +227,7 @@ export default function PlayHub() {
 
       <div className={space ? "w-full pb-10" : "w-full max-w-3xl px-4 sm:px-6 flex flex-col gap-6 sm:gap-8 pb-20"} style={{ paddingTop: 'calc(env(safe-area-inset-top) + 72px)' }}>
         {space ? (
-          <FloatSpace resetSignal={tidy} items={[
+          <FloatSpace resetSignal={0} items={[
             { id: 'hello', col: 0, node: <div className="rounded-2xl bg-[#0b0c0f]/55 backdrop-blur-md border border-[#d8c7a8]/[0.12] px-5 py-4">{helloNode}</div> },
             { id: 'live', col: 0, node: liveNode },
             { id: 'start', col: 0, node: startNode },

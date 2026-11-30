@@ -32,9 +32,12 @@ export async function GET() {
 
   // 我的队伍（我持有的）
   const team = (profs || []).filter((p: any) => p.owner_id === user.id).map((p: any) => ({
-    id: p.user_id, name: nm(p.user_id), avatar: av(p.user_id), price: effPrice(p.price, assetsOf(p.user_id)), working: isWorking(p), protectedUntil: p.protected_until,
+    id: p.user_id, name: nm(p.user_id), avatar: av(p.user_id), price: effPrice(p.price, assetsOf(p.user_id)), working: isWorking(p), workingUntil: p.working_until, protectedUntil: p.protected_until,
   }));
 
+  // 热度:近 7 天被买了几次(抢手的人在卡片上会冒火)
+  const heat: Record<string, number> = {};
+  try { const { data: tr } = await admin.from('market_trades').select('target_id').gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString()).limit(3000); (tr || []).forEach((t: any) => { heat[t.target_id] = (heat[t.target_id] || 0) + 1; }); } catch {}
   // 市场列表
   const list = (users || []).filter((u: any) => u.id !== user.id && u.email !== HIDDEN).map((u: any) => {
     const p = prof(u.id);
@@ -45,7 +48,7 @@ export async function GET() {
     else if (isWorking(p)) status = 'working';
     else if ((holdCount[u.id] || 0) >= HOLD_CAP) status = 'capped';
     else if (boughtToday(p) >= 2) status = 'soldout';
-    return { id: u.id, name: nm(u.id), avatar: av(u.id), price: effPrice(p.price, assetsOf(u.id)), ownerId: p.owner_id, ownerName: p.owner_id ? nm(p.owner_id) : null, status };
+    return { id: u.id, name: nm(u.id), avatar: av(u.id), price: effPrice(p.price, assetsOf(u.id)), ownerId: p.owner_id, ownerName: p.owner_id ? nm(p.owner_id) : null, ownerAvatar: p.owner_id ? av(p.owner_id) : null, holds: holdCount[u.id] || 0, heat: heat[u.id] || 0, workingUntil: p.working_until, protectedUntil: p.protected_until, status };
   }).filter((r: any) => r.status !== 'out').sort((a: any, b: any) => b.price - a.price);
 
   // 排行榜（总资产）
@@ -65,7 +68,7 @@ export async function GET() {
 
   return NextResponse.json({
     loggedIn: true,
-    me: { id: user.id, name: nm(user.id), avatar: av(user.id), cash: me.cash, price: effPrice(me.price, myAssets), hypeCost: Math.round(effPrice(me.price, myAssets) * 0.5), ownerId: me.owner_id, ownerName: me.owner_id ? nm(me.owner_id) : null,
+    me: { id: user.id, name: nm(user.id), avatar: av(user.id), cash: me.cash, price: effPrice(me.price, myAssets), hypeCost: Math.round(effPrice(me.price, myAssets) * 0.5), ownerId: me.owner_id, ownerName: me.owner_id ? nm(me.owner_id) : null, ownerAvatar: me.owner_id ? av(me.owner_id) : null,
       assets: myAssets, holdings: holdCount[user.id] || 0, holdCap: HOLD_CAP, protectedUntil: me.protected_until,
       dailyAvailable: me.last_daily !== today(), fateAvailable: me.last_fate !== today(), optedOut: me.opted_out,
       rank: rankOf(me.exp), quest: questState(me) },

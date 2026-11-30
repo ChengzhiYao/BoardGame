@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 
 type SB = any;
 
-// 只取比手上最新一条更新的消息;每 6 次顺带取最后 30 条,补上偶尔因为时间先后错过的。
+// 只取比手上最新一条更新的消息;每 15 次(约 1 分钟)顺带取最后 10 条,补上偶尔因为时间先后错过的。
 export function useNewMessagePoll(supabase: SB, roomId: string, messages: any[], add: (rows: any[]) => void, ms = 4000) {
   const cur = useRef(messages); cur.current = messages;
   const addRef = useRef(add); addRef.current = add;
@@ -18,8 +18,8 @@ export function useNewMessagePoll(supabase: SB, roomId: string, messages: any[],
       let latest = '';
       for (const m of cur.current) if (m?.created_at && m.created_at > latest) latest = m.created_at;
       const base = supabase.from('messages').select('*').eq('room_id', roomId);
-      const { data } = !latest || n % 6 === 0
-        ? await base.order('created_at', { ascending: false }).limit(30)
+      const { data } = !latest || n % 15 === 0
+        ? await base.order('created_at', { ascending: false }).limit(latest ? 10 : 30)
         : await base.gt('created_at', latest).order('created_at', { ascending: true }).limit(100);
       const rows = (data || []).slice().sort((a: any, b: any) => (a.created_at < b.created_at ? -1 : 1));
       if (rows.length) addRef.current(rows);

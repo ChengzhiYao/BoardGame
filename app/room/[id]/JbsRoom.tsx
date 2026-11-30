@@ -1,4 +1,5 @@
 'use client';
+import { useBubble, bubCls } from '@/lib/roomLook';
 import { toast, ask } from '@/components/Toast';
 import Narration from '@/components/Narration';
 import MicButton from '@/components/MicButton';
@@ -469,7 +470,7 @@ function JbsPlay(p: any) {
       <div aria-hidden className="fixed inset-0 -z-[5] pointer-events-none bg-[radial-gradient(120%_80%_at_50%_20%,rgba(60,14,14,.35),rgba(11,12,15,.92))]" />
 
       {/* 顶部：我是谁 · 第几幕 · 剩多久 · 剧本 · 线索 */}
-      <header className="shrink-0 px-3" style={{ paddingTop: 'calc(max(10px, env(safe-area-inset-top)) + 50px)' }}>
+      <header className="mn-top shrink-0 px-3" style={{ paddingTop: 'calc(max(10px, env(safe-area-inset-top)) + 50px)' }}>
         <div className="mx-auto max-w-2xl flex items-center gap-2.5 h-14 px-2.5 rounded-2xl bg-[#0e0f13]/75 backdrop-blur-md border border-white/[0.07]">
           <button onClick={() => setSheet('cast')} className="flex items-center gap-2.5 min-w-0 flex-1 text-left">
             <Face src={p.myChar?.avatar_url} name={p.myName} size={38} ring={p.showTimer ? p.actPct : undefined} urgent={p.remainMs < 60000} />
@@ -501,7 +502,7 @@ function JbsPlay(p: any) {
       </header>
 
       {/* 剧情 */}
-      <section ref={scrollRef as any} onScroll={(e) => { const el = e.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 160; if (nearBottom.current && newBelow) setNewBelow(false); }} className="flex-1 min-h-0 overflow-y-auto mn-fade-top">
+      <section ref={scrollRef as any} onScroll={(e) => { const el = e.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 160; if (nearBottom.current && newBelow) setNewBelow(false); }} className="mn-feed flex-1 min-h-0 overflow-y-auto mn-fade-top">
         <div className="mx-auto max-w-2xl px-4 pt-5 pb-6 space-y-4">
           {messages.filter((m: any) => m.payload?.type !== 'jbs_whisper').map((m: any) => (
             <div key={m.id} id={'j-' + m.id} className="scroll-mt-4">
@@ -526,7 +527,7 @@ function JbsPlay(p: any) {
       )}
 
       {/* 底部 */}
-      <footer className="shrink-0 px-3 pt-2 bg-gradient-to-t from-[#0b0c0f] via-[#0b0c0f]/95 to-[#0b0c0f]/0" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+      <footer className="mn-foot shrink-0 px-3 pt-2 bg-gradient-to-t from-[#0b0c0f] via-[#0b0c0f]/95 to-[#0b0c0f]/0" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
         <div className="mx-auto max-w-2xl space-y-2">
           {ended ? (
             <div className="rounded-2xl border border-white/10 bg-[#111216]/90 px-4 py-4 text-center">
@@ -567,7 +568,7 @@ function JbsPlay(p: any) {
                 </div>
               )}
               <div className="flex items-end gap-2">
-                <div className="flex-1 min-w-0 flex items-end rounded-2xl border border-white/[0.12] focus-within:border-[#c9a96e]/50 bg-[#0f1014]/90 backdrop-blur pl-4 pr-1.5 py-1.5">
+                <div className="mn-inputbox flex-1 min-w-0 flex items-end rounded-2xl border border-white/[0.12] focus-within:border-[#c9a96e]/50 bg-[#0f1014]/90 backdrop-blur pl-4 pr-1.5 py-1.5">
                   <textarea ref={p.inputRef} rows={1} value={p.text} onChange={(e) => p.setText(e.target.value)} style={{ resize: 'none' }}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !(e.nativeEvent as any).isComposing) { e.preventDefault(); p.send(); } }}
                     placeholder={en ? 'Search, ask, accuse…' : '搜证、问人、说推理……'} disabled={busy}
@@ -718,6 +719,7 @@ function JbsPlay(p: any) {
 
 // 私下聊：一对一，只有你看得到
 function Whisper({ open, target, onClose, en, roomId, messages, face, refresh, role }: { open: boolean; target: string | null; onClose: () => void; en: boolean; roomId: string; messages: any[]; face?: string; refresh: () => void; role?: string }) {
+  const myBub = useBubble(null, true);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -755,7 +757,7 @@ function Whisper({ open, target, onClose, en, roomId, messages, face, refresh, r
             return (
               <div key={m.id} className={`flex ${mine ? 'justify-end' : 'items-start gap-2'}`}>
                 {!mine && <Face src={face} name={target} size={30} />}
-                <div className={`max-w-[82%] px-4 py-2.5 text-[14.5px] leading-relaxed ${mine ? 'rounded-2xl rounded-br-md border border-[#c9a96e]/30 bg-[#c9a96e]/[0.09] text-[#efe6d2]' : 'rounded-2xl rounded-tl-md border border-[#a83232]/25 bg-[#2a0e0e]/45 text-[#efe6d2]/92'}`}>
+                <div className={`max-w-[82%] px-4 py-2.5 text-[14.5px] leading-relaxed ${mine ? `rounded-2xl rounded-br-md ${bubCls(myBub, 'border border-[#c9a96e]/30 bg-[#c9a96e]/[0.09] text-[#efe6d2]')}` : 'rounded-2xl rounded-tl-md border border-[#a83232]/25 bg-[#2a0e0e]/45 text-[#efe6d2]/92'}`}>
                   {mine ? m.content : <Narration text={m.content} lang={en ? 'en' : 'zh'} fresh={false} tone="quiet" collapse={false} />}
                 </div>
               </div>
@@ -773,7 +775,7 @@ function Whisper({ open, target, onClose, en, roomId, messages, face, refresh, r
         </div>
         <div className="shrink-0 px-3 pt-2" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
           <div className="flex items-end gap-2">
-            <div className="flex-1 min-w-0 flex items-end rounded-2xl border border-white/[0.12] bg-black/30 pl-4 pr-1.5 py-1.5">
+            <div className="mn-inputbox flex-1 min-w-0 flex items-end rounded-2xl border border-white/[0.12] bg-black/30 pl-4 pr-1.5 py-1.5">
               <textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} style={{ resize: 'none' }}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !(e.nativeEvent as any).isComposing) { e.preventDefault(); send(); } }}
                 placeholder={en ? 'Ask, bargain, threaten…' : '问、谈条件、或者吓唬……'} className="flex-1 min-w-0 bg-transparent py-[7px] text-[15px] leading-[22px] text-[#efe6d2] placeholder:text-parchment/35 outline-none" />
@@ -810,6 +812,7 @@ function Face({ src, name, size, ring, urgent }: { src?: string; name?: string; 
 }
 
 function Msg({ m, en, mine, who, avatarOf, chars, onOpen, stage, look }: { m: any; en: boolean; mine: boolean; who?: string; avatarOf: (n?: string) => string | undefined; chars: any[]; onOpen: (s: any) => void; stage?: any; look: any }) {
+  const bub = useBubble(m.sender_player_id, mine);
   const type = m.payload?.type;
   const lang = en ? 'en' : 'zh';
   if (type === 'jbs_scene') {
@@ -912,7 +915,7 @@ function Msg({ m, en, mine, who, avatarOf, chars, onOpen, stage, look }: { m: an
       {!mine && <Face src={avatarOf(who)} name={who} size={34} />}
       <div className={`flex flex-col ${mine ? 'items-end' : 'items-start'} max-w-[84%]`}>
         <span className="text-[11.5px] text-parchment/40 mb-1">{mine ? (en ? 'You' : '你') : who}</span>
-        <div className={`px-4 py-2.5 text-[14.5px] leading-relaxed ${mine ? 'rounded-2xl rounded-br-md border border-[#c9a96e]/30 bg-[#c9a96e]/[0.09] text-[#efe6d2]' : 'rounded-2xl rounded-tl-md border border-[#5aa39a]/25 bg-[#5aa39a]/[0.07] text-[#efe6d2]/92'}`}>{m.content}</div>
+        <div className={`px-4 py-2.5 text-[14.5px] leading-relaxed ${mine ? `rounded-2xl rounded-br-md ${bubCls(bub, 'border border-[#c9a96e]/30 bg-[#c9a96e]/[0.09] text-[#efe6d2]')}` : `rounded-2xl rounded-tl-md ${bubCls(bub, 'border border-[#5aa39a]/25 bg-[#5aa39a]/[0.07] text-[#efe6d2]/92')}`}`}>{m.content}</div>
       </div>
     </div>
   );

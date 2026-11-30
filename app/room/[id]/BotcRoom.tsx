@@ -1,4 +1,5 @@
 'use client';
+import { useBubble, bubCls } from '@/lib/roomLook';
 import { toast, ask } from '@/components/Toast';
 import Narration from '@/components/Narration';
 import MicButton from '@/components/MicButton';
@@ -233,7 +234,7 @@ export default function BotcRoom(props: ShellProps) {
       {night && <div aria-hidden className="fixed inset-0 -z-[4] pointer-events-none opacity-60" style={{ backgroundImage: 'radial-gradient(1px 1px at 20% 30%, #fff8, transparent), radial-gradient(1px 1px at 70% 20%, #fff6, transparent), radial-gradient(1.5px 1.5px at 40% 12%, #fff7, transparent), radial-gradient(1px 1px at 85% 40%, #fff5, transparent), radial-gradient(1px 1px at 10% 8%, #fff6, transparent)' }} />}
 
       {/* 顶部：阶段 + 我的身份 + 身份表 */}
-      <header className="shrink-0 px-3" style={{ paddingTop: 'calc(max(10px, env(safe-area-inset-top)) + 50px)' }}>
+      <header className="mn-top shrink-0 px-3" style={{ paddingTop: 'calc(max(10px, env(safe-area-inset-top)) + 50px)' }}>
         <div className="mx-auto max-w-2xl flex items-center gap-2 h-14 px-2.5 rounded-2xl bg-[#0e0f13]/70 backdrop-blur-md border border-white/[0.07]">
           <span className="w-10 h-10 rounded-xl flex items-center justify-center text-[18px]" style={{ background: night ? 'rgba(90,110,220,.18)' : voting ? 'rgba(224,71,63,.18)' : 'rgba(230,170,90,.16)' }}>{ended ? '⚑' : night ? '☾' : voting ? '⚖' : '☀'}</span>
           <span className="min-w-0 flex-1">
@@ -279,7 +280,7 @@ export default function BotcRoom(props: ShellProps) {
       </div>
 
       {/* 故事 */}
-      <section className="flex-1 min-h-0 overflow-y-auto mn-fade-top">
+      <section className="mn-feed flex-1 min-h-0 overflow-y-auto mn-fade-top">
         <div className="mx-auto max-w-2xl px-4 pt-3 pb-6 space-y-3.5">
           {messages.filter((m) => !['botc_role', 'botc_role_action', 'botc_manifest'].includes(m.payload?.type)).map((m) => <BotcMsg key={m.id} m={m} mine={m.sender_player_id === props.myPlayerId} en={en} />)}
           {busy && <div className="flex items-center justify-center gap-2.5 py-2 text-[12.5px] tracking-[.18em] text-[#c9a96e]/75"><span className="flex gap-1">{[0, 1, 2].map((i) => <span key={i} className="w-1.5 h-1.5 rounded-full bg-[#c9a96e]/80 animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />)}</span>{en ? 'The Storyteller speaks' : '说书人正在讲述'}</div>}
@@ -288,7 +289,7 @@ export default function BotcRoom(props: ShellProps) {
       </section>
 
       {/* 底部 */}
-      <footer className="shrink-0 px-3 pt-2 bg-gradient-to-t from-[#0b0c0f] via-[#0b0c0f]/95 to-[#0b0c0f]/0" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+      <footer className="mn-foot shrink-0 px-3 pt-2 bg-gradient-to-t from-[#0b0c0f] via-[#0b0c0f]/95 to-[#0b0c0f]/0" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
         <div className="mx-auto max-w-2xl space-y-2">
           {ended ? (
             <div className="rounded-2xl border border-white/10 bg-[#111216]/90 px-4 py-4 text-center">
@@ -308,7 +309,7 @@ export default function BotcRoom(props: ShellProps) {
               </div>
               {!night && (
                 <div className="flex items-end gap-2">
-                  <div className="flex-1 min-w-0 flex items-end rounded-2xl border border-white/[0.12] focus-within:border-[#c9a96e]/50 bg-[#0f1014]/90 backdrop-blur pl-4 pr-1.5 py-1.5">
+                  <div className="mn-inputbox flex-1 min-w-0 flex items-end rounded-2xl border border-white/[0.12] focus-within:border-[#c9a96e]/50 bg-[#0f1014]/90 backdrop-blur pl-4 pr-1.5 py-1.5">
                     <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !(e.nativeEvent as any).isComposing) sendChat(); }}
                       placeholder={iAmAlive ? (en ? 'Say something to the table…' : '对大家说……') : (en ? 'Speak from the grave…' : '亡者发言……')} disabled={!props.myPlayerId}
                       className="flex-1 min-w-0 bg-transparent py-[9px] text-[15px] text-[#efe6d2] placeholder:text-parchment/35 outline-none disabled:opacity-50" />
@@ -368,6 +369,7 @@ export default function BotcRoom(props: ShellProps) {
 }
 
 function BotcMsg({ m, mine, en }: { m: any; mine: boolean; en: boolean }) {
+  const bub = useBubble(m.sender_player_id, mine);
   const type = m.payload?.type;
   if (type === 'botc_reveal') return <Narration text={m.content} lang={en ? 'en' : 'zh'} fresh={fresh(m)} tone="reveal" label={en ? 'Revealed' : '揭晓'} collapse={false} />;
   if (type === 'botc_st') return <Narration text={m.content} lang={en ? 'en' : 'zh'} fresh={fresh(m)} tone={(m.payload?.sfx || []).some((x: string) => /death|execution/.test(x)) ? 'danger' : 'kp'} label={en ? 'Storyteller' : '说书人'} />;
@@ -384,7 +386,7 @@ function BotcMsg({ m, mine, en }: { m: any; mine: boolean; en: boolean }) {
   return (
     <div className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
       <span className="text-[11.5px] text-parchment/40 mb-1 px-1">{mine ? (en ? 'You' : '你') : (m.payload?.name || (en ? 'Player' : '玩家'))}</span>
-      <div className={`max-w-[86%] px-4 py-2.5 text-[14.5px] leading-relaxed ${mine ? 'rounded-2xl rounded-br-md border border-[#c9a96e]/30 bg-[#c9a96e]/[0.09] text-[#efe6d2]' : 'rounded-2xl rounded-tl-md border border-[#5aa39a]/25 bg-[#5aa39a]/[0.07] text-[#efe6d2]/92'}`}>{m.content}</div>
+      <div className={`max-w-[86%] px-4 py-2.5 text-[14.5px] leading-relaxed ${mine ? `rounded-2xl rounded-br-md ${bubCls(bub, 'border border-[#c9a96e]/30 bg-[#c9a96e]/[0.09] text-[#efe6d2]')}` : `rounded-2xl rounded-tl-md ${bubCls(bub, 'border border-[#5aa39a]/25 bg-[#5aa39a]/[0.07] text-[#efe6d2]/92')}`}`}>{m.content}</div>
     </div>
   );
 }

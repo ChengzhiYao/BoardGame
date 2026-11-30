@@ -261,7 +261,7 @@ export default function DndRoom(props: ShellProps) {
         </aside>
 
         <section className={`flex-col overflow-hidden min-h-0 lg:flex ${mtab === 'story' ? 'flex flex-1' : 'hidden'}`}>
-          <div ref={logRef} className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-4 space-y-2.5">
+          <div ref={logRef} className="mn-feed flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-4 space-y-2.5">
             {(pub.log || []).map((l: any, i: number) => <LogLine key={i} l={l} myName={myChar?.name} en={en} />)}
             {phase === 'explore' && myChar && Array.isArray(pub.options) && pub.options.length > 0 && <DndGuide scene={pub.scene} quest={pub.quest} options={pub.options} mySeat={mySeat} en={en} disabled={busy} onPick={(o: string) => setAction(o)} />}
           </div>

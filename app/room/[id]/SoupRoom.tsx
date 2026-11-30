@@ -1,4 +1,5 @@
 'use client';
+import { useBubble, bubCls } from '@/lib/roomLook';
 import FogIntro from './FogIntro';
 import { toast, ask as askConfirm } from '@/components/Toast';
 import Narration from '@/components/Narration';
@@ -300,7 +301,7 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-5 space-y-4 max-w-3xl w-full mx-auto">
+      <div className="mn-feed flex-1 min-h-0 overflow-y-auto px-4 py-5 space-y-4 max-w-3xl w-full mx-auto">
         {qCount === 0 && !ended && (
           <div className="text-center pt-6 space-y-2">
             <div className="font-serif text-[15px] text-parchment/60">问一个只能回答「是」或「不是」的问题</div>
@@ -362,6 +363,7 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
 }
 
 function SoupMsg({ m, mine, who }: { m: any; mine: boolean; who: string }) {
+  const bub = useBubble(m.sender_player_id, mine);
   const type = m.payload?.type;
   if (type === 'companion') {
     return (
@@ -412,7 +414,7 @@ function SoupMsg({ m, mine, who }: { m: any; mine: boolean; who: string }) {
   return (
     <div className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
       <span className="text-[11px] text-parchment/35 mb-1 px-1">{who}{mine ? '（你）' : ''}</span>
-      <div className={`max-w-[82%] px-4 py-2.5 rounded-2xl ${mine ? 'rounded-br-md bg-[#2a1416]/90 border border-[#7d1d1d]/50' : 'rounded-bl-md bg-white/[0.04] border border-[#d8c7a8]/10'} text-[15px] text-parchment/90`}>{m.content}</div>
+      <div className={`max-w-[82%] px-4 py-2.5 rounded-2xl ${mine ? 'rounded-br-md' : 'rounded-bl-md'} ${bubCls(bub, mine ? 'bg-[#2a1416]/90 border border-[#7d1d1d]/50' : 'bg-white/[0.04] border border-[#d8c7a8]/10')} text-[15px] text-parchment/90`}>{m.content}</div>
     </div>
   );
 }

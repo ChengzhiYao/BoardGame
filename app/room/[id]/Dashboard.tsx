@@ -1,4 +1,5 @@
 'use client';
+import { useBubble, bubCls } from '@/lib/roomLook';
 import { toast as notify } from '@/components/Toast';
 import Narration from '@/components/Narration';
 import MicButton from '@/components/MicButton';
@@ -332,7 +333,7 @@ export default function Dashboard(props: ShellProps) {
       <div aria-hidden className="fixed inset-0 -z-[5] pointer-events-none bg-[radial-gradient(120%_80%_at_50%_30%,rgba(11,12,15,.35),rgba(11,12,15,.88))]" />
 
       {/* ── 顶部：我的状态（一行） ── */}
-      <header className="shrink-0 px-3" style={{ paddingTop: 'calc(max(10px, env(safe-area-inset-top)) + 50px)' }}>
+      <header className="mn-top shrink-0 px-3" style={{ paddingTop: 'calc(max(10px, env(safe-area-inset-top)) + 50px)' }}>
         <div className="mx-auto max-w-2xl flex items-center gap-2.5 h-14 px-2.5 rounded-2xl bg-[#0e0f13]/70 backdrop-blur-md border border-white/[0.07]">
           <button onClick={() => setSheet('me')} className="flex items-center gap-2.5 min-w-0 flex-1 text-left">
             <Avatar char={myChar} size={38} />
@@ -363,7 +364,7 @@ export default function Dashboard(props: ShellProps) {
       )}
 
       {/* ── 故事 ── */}
-      <section ref={scrollRef as any} onScroll={(e) => { const el = e.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 160; if (nearBottom.current && newBelow) setNewBelow(false); }} className="relative flex-1 min-h-0 overflow-y-auto mn-fade-top">
+      <section ref={scrollRef as any} onScroll={(e) => { const el = e.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 160; if (nearBottom.current && newBelow) setNewBelow(false); }} className="mn-feed relative flex-1 min-h-0 overflow-y-auto mn-fade-top">
         <div className="mx-auto max-w-2xl px-4 pt-5 pb-6 space-y-4">
           <div className="text-center text-[11px] tracking-[.3em] text-parchment/30">{en ? `ROUND ${room.current_round || 1}` : `第 ${room.current_round || 1} 回合`}</div>
           {stream.map((m) => m.__img
@@ -384,7 +385,7 @@ export default function Dashboard(props: ShellProps) {
         </button>
       )}
       {/* ── 底部：行动 ── */}
-      <footer className="shrink-0 px-3 pt-2 bg-gradient-to-t from-[#0b0c0f] via-[#0b0c0f]/95 to-[#0b0c0f]/0" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+      <footer className="mn-foot shrink-0 px-3 pt-2 bg-gradient-to-t from-[#0b0c0f] via-[#0b0c0f]/95 to-[#0b0c0f]/0" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
         <div className="mx-auto max-w-2xl space-y-2">
           {ended ? (
             <>
@@ -436,7 +437,7 @@ export default function Dashboard(props: ShellProps) {
                     {mode === 'act' ? (en ? 'Act' : '行动') : (en ? 'Party' : '队内')}
                   </button>
                 )}
-                <div className={`flex-1 min-w-0 flex items-end rounded-2xl border bg-[#0f1014]/90 backdrop-blur pl-4 pr-1.5 py-1.5 transition ${mode === 'chat' && !solo ? 'border-[#5aa39a]/35' : 'border-white/[0.12] focus-within:border-[#c9a96e]/50'}`}>
+                <div className={`mn-inputbox flex-1 min-w-0 flex items-end rounded-2xl border bg-[#0f1014]/90 backdrop-blur pl-4 pr-1.5 py-1.5 transition ${mode === 'chat' && !solo ? 'border-[#5aa39a]/35' : 'border-white/[0.12] focus-within:border-[#c9a96e]/50'}`}>
                   <textarea ref={inputRef} rows={1} value={text} onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !(e.nativeEvent as any).isComposing) { e.preventDefault(); send(); } }}
                     placeholder={mode === 'chat' && !solo ? (en ? 'Say something to the party…' : '对队友说……') : (en ? 'What do you do?' : '你要做什么？')}
@@ -591,6 +592,7 @@ function SceneImage({ img, en }: { img: any; en: boolean }) {
 }
 
 function MessageRow({ m, mine, seat, who, lang, mySeat, worldInNarr }: { m: any; mine: boolean; seat?: string; who: string; lang: string; mySeat?: string | null; worldInNarr?: boolean }) {
+  const bub = useBubble(m.sender_player_id, mine);
   const t = tr(lang);
   const en = EN(lang);
   const type = m.payload?.type;
@@ -640,8 +642,8 @@ function MessageRow({ m, mine, seat, who, lang, mySeat, worldInNarr }: { m: any;
       <span className="text-[11px] text-parchment/35 mb-1 px-1">{mine ? (en ? 'You' : '你') : who}{chat ? (en ? ' · to the party' : ' · 对队友') : ''}</span>
       <div className={`max-w-[86%] px-4 py-2.5 text-[14.5px] leading-relaxed ${chat
         ? 'rounded-2xl border border-[#5aa39a]/25 bg-[#5aa39a]/[0.08] text-[#d9ece8] italic'
-        : mine ? 'rounded-2xl rounded-br-md border border-[#c9a96e]/30 bg-[#c9a96e]/[0.09] text-[#efe6d2]'
-          : 'rounded-2xl rounded-bl-md border border-white/10 bg-white/[0.04] text-[#efe6d2]/90'}`}>{m.content}</div>
+        : mine ? `rounded-2xl rounded-br-md ${bubCls(bub, 'border border-[#c9a96e]/30 bg-[#c9a96e]/[0.09] text-[#efe6d2]')}`
+          : `rounded-2xl rounded-bl-md ${bubCls(bub, 'border border-white/10 bg-white/[0.04] text-[#efe6d2]/90')}`}`}>{m.content}</div>
     </div>
   );
 }

@@ -91,7 +91,7 @@ export default function StoryRoom(props: ShellProps) {
   useEffect(() => {
     const g = String(st?.chosen?.genre || '') + ' ' + (Array.isArray(st?.params?.genres) ? st.params.genres.join(' ') : '');
     const horror = /horror|恐怖|惊悚|悬疑|克苏鲁|怪谈|诡|灵异/.test(g);
-    if (!voiceInit.current && horror && !st?.narration?.url) { voiceInit.current = true; setVoicePreset('eerie'); }
+    if (!voiceInit.current && horror && !st?.narration?.url) { voiceInit.current = true; setVoicePreset('gentle_f'); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [st?.chosen?.genre, st?.narration?.url]);
 

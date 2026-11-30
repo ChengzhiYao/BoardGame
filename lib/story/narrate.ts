@@ -17,9 +17,8 @@ export const FISH_VOICES: Record<string, { zh: string; en: string; speed: number
 
 export function presetFor(genre: string, params?: any): string {
   const g = String(genre || '') + ' ' + (Array.isArray(params?.genres) ? params.genres.join(' ') : '');
-  if (/horror|恐怖|惊悚|克苏鲁|怪谈|诡|灵异|真实经历/.test(g)) return 'eerie';
+  // 玩家反馈:默认女声比男声好听,恐怖和悬疑也默认用女声(想要低沉男声可以在朗读设置里换)
   if (/治愈|温馨|温情|healing|cozy/.test(g)) return 'healing';
-  if (/悬疑|mystery|noir/.test(g)) return 'deep_m';
   return 'gentle_f';
 }
 

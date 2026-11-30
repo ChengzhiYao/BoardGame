@@ -27,9 +27,11 @@ export async function POST(req: Request) {
   try {
     const p = params || {};
     const reqGenres: string[] = Array.isArray(p.genres) ? p.genres : [];
+    // 玩家写了主角/主题/背景/特别要求:精选库和怪谈库的现成故事不会照着写,全部现写(否则会冒出库里的老周、林远)
+    const custom = ['hero', 'theme', 'world', 'special'].some((k) => String(p[k] || '').trim());
     // 优先从精选库（评分≥85）抽 1~2 个，与请求题材匹配的优先
     let libOpts: any[] = [];
-    try {
+    if (!custom) try {
       const { data: lib } = await admin.from('story_library').select('id,title,genre,logline,mood,est_minutes,overall,genres').gte('overall', 85).order('overall', { ascending: false }).limit(12);
       if (lib && lib.length) {
         let pool = lib as any[];
@@ -42,7 +44,7 @@ export async function POST(req: Request) {
       }
     } catch { /* 库不可用则全新生成 */ }
     // 真实经历改编的故事（网上收集 → 打分 → 重新讲过、配好音的怪谈库）：想听恐怖的、或者没指定题材时放一个进来
-    try {
+    if (!custom) try {
       const { data: room2 } = await admin.from('rooms').select('language').eq('id', roomId).maybeSingle();
       const gl = room2?.language === 'en' ? 'en' : 'zh';
       if (!reqGenres.length || reqGenres.includes('horror')) {

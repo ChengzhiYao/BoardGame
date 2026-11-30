@@ -216,7 +216,7 @@ export default function StoryRoom(props: ShellProps) {
   if (phase === 'select') {
     return (
       <main className="h-[100svh] flex flex-col">{Header}
-        <div className="flex-1 overflow-y-auto px-5 py-6">
+        <div className="mn-feed flex-1 overflow-y-auto px-5 py-6">
           <div className="max-w-2xl mx-auto space-y-4">
             <style>{STORY_CARD_CSS}</style>
             <div className="text-center pt-1 pb-2">

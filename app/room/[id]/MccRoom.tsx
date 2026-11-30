@@ -295,7 +295,7 @@ export default function MccRoom(props: ShellProps) {
       )}
 
       {/* 对手 */}
-      <header className="shrink-0 px-3" style={{ paddingTop: 'calc(max(10px, env(safe-area-inset-top)) + 52px)' }}>
+      <header className="mn-top shrink-0 px-3" style={{ paddingTop: 'calc(max(10px, env(safe-area-inset-top)) + 52px)' }}>
         {(spectator || meDead) && <div className="mb-2 text-center text-[12px] text-parchment/50">{spectator ? (en ? 'Spectating' : '观战中') : (en ? 'You’re out — watching' : '你已出局 · 观战中')}</div>}
         <div className="flex justify-center gap-3 flex-wrap">
           {others.map((p: any) => {

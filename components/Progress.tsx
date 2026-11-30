@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import { toast } from '@/components/Toast';
 import { FRAMES } from '@/lib/progress';
+import * as SK from '@/lib/skins';
 
 const css = (id?: string | null) => FRAMES.find((f) => f.id === id)?.css || null;
 
@@ -283,6 +284,55 @@ export function BubblePicker({ prog, en }: { prog: any; en: boolean }) {
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+// 房间皮肤:全部玩法用哪套 + (拿到新皮肤以后)每个玩法单独指定
+export function SkinPicker({ en }: { en: boolean }) {
+  const L = (zh: string, e: string) => (en ? e : zh);
+  const [d, setD] = useState<{ owned: string[]; prefs: Record<string, string> } | null>(null);
+  const S: any = SK;
+  useEffect(() => { fetch('/api/me/skin').then((x) => x.json()).then((r) => r?.ok && setD({ owned: r.owned || [], prefs: r.prefs || {} })).catch(() => {}); }, []);
+  if (!d) return null;
+  const all = d.prefs['*'] && d.owned.includes(d.prefs['*']) ? d.prefs['*'] : S.DEFAULT_SKIN;
+  async function set(mode: string, skin: string | null) {
+    const r = await fetch('/api/me/skin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode, skin }) }).then((x) => x.json()).catch(() => null);
+    if (r?.ok) { setD((x) => (x ? { ...x, prefs: r.prefs } : x)); try { localStorage.setItem('mn_skins', JSON.stringify(r.prefs)); } catch {} toast(L('皮肤已换上', 'Skin applied'), 'info'); }
+    else toast(L('这个皮肤还没拿到', 'You don’t own this skin yet'), 'info');
+  }
+  const nameOf = (id: string) => { const k = S.SKINS.find((x: any) => x.id === id); return k ? (en ? k.en : k.zh) : ''; };
+  return (
+    <div className="mt-7">
+      <div className="text-[11px] tracking-[.3em] text-[#c9a96e]/80 mb-2.5">{L('房间皮肤', 'ROOM SKINS')}</div>
+      <div className="grid grid-cols-3 gap-2.5">
+        {S.SKINS.map((k: any) => {
+          const own = d.owned.includes(k.id); const on = all === k.id;
+          return (
+            <button key={k.id} disabled={!own} onClick={() => set('*', k.id === S.DEFAULT_SKIN ? null : k.id)} title={en ? k.den : k.dzh}
+              className={`rounded-xl border p-2 flex flex-col items-center gap-1.5 ${on ? 'border-[#e6c76e]/70 bg-[#e6c76e]/[0.06]' : 'border-white/10 bg-white/[0.02]'} ${own ? '' : 'opacity-45'}`}>
+              <span className="w-full h-14 rounded-lg overflow-hidden flex flex-col border border-white/10">{k.swatch.map((c: string, i: number) => <span key={i} className="flex-1" style={{ background: c }} />)}</span>
+              <span className="text-[12px] text-parchment/80">{own ? '' : '🔒 '}{en ? k.en : k.zh}{on ? ' ✓' : ''}</span>
+              <span className="text-[10px] text-parchment/40 leading-tight text-center">{own ? (k.id === S.DEFAULT_SKIN ? L('默认皮肤', 'Default') : L('已拥有', 'Owned')) : L('即将上线', 'Coming soon')}</span>
+            </button>
+          );
+        })}
+      </div>
+      {d.owned.length > 1 ? (
+        <div className="mt-3 rounded-xl border border-white/10 divide-y divide-white/[0.06]">
+          {S.SKIN_MODES.map((m: any) => (
+            <label key={m.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-[13px]">
+              <span className="text-parchment/80">{en ? m.en : m.zh}</span>
+              <select value={d.prefs[m.id] && d.owned.includes(d.prefs[m.id]) ? d.prefs[m.id] : ''} onChange={(e) => set(m.id, e.target.value || null)} className="bg-[#15171c] border border-white/10 rounded-lg px-2 py-1 text-parchment/85">
+                <option value="">{L(`跟随全部(${nameOf(all)})`, `Same as all (${nameOf(all)})`)}</option>
+                {d.owned.map((id) => <option key={id} value={id}>{nameOf(id)}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-2 text-[11.5px] text-parchment/40">{L('现在所有游戏房间都用「深渊」。拿到新皮肤以后,可以在这里给每个玩法单独指定皮肤。', 'Every game room uses The Deep for now. Once you get more skins, you can pick one per game here.')}</p>
+      )}
     </div>
   );
 }

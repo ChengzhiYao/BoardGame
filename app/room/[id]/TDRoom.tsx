@@ -130,7 +130,7 @@ export default function TDRoom(props: ShellProps) {
         <span className="text-xs text-parchment/50">{en ? 'Intensity' : '尺度'} {settings.intensity}{settings.environment ? ` · ${settings.environment}` : ''}</span>
       </header>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3 max-w-2xl w-full mx-auto">
+      <div className="mn-feed flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3 max-w-2xl w-full mx-auto">
         {messages.map((m) => {
           const type = m.payload?.type;
           if (type === 'td') return <div key={m.id} className="mx-auto max-w-xl rounded-xl bg-[#7d1d1d]/15 border border-[#a83232]/40 px-4 py-3 text-parchment leading-relaxed">{m.content}</div>;

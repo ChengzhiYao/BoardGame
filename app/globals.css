@@ -317,6 +317,3 @@ html[data-room-skin="dossier"] .mn-composer::before, html[data-room-skin="dossie
 html[data-room-skin="dossier"] .mn-inputbox, html[data-room-skin="dossier"] .mn-composer input:not([type=range]), html[data-room-skin="dossier"] .mn-composer textarea { background: #221a11 !important; border-color: rgba(201,169,110,.35) !important; border-radius: 6px !important; }
 html[data-room-skin="dossier"] .mn-inputbox input, html[data-room-skin="dossier"] .mn-inputbox textarea, html[data-room-skin="dossier"] .mn-composer input:not([type=range]), html[data-room-skin="dossier"] .mn-composer textarea { font-family: "American Typewriter", "Courier New", "Songti SC", monospace; }
 @media (prefers-reduced-motion: reduce) { html[data-room-skin] .mn-feed::before, html[data-room-skin] .mn-composer::before, html[data-room-skin] .mn-foot::before, html[data-room-skin] .mn-composer::after, html[data-room-skin] .mn-foot::after { animation: none !important; } }
-/* 皮肤按钮放在「离开」旁边:顶栏让出位置 */
-body:has(.mn-skin-btn) .mn-header { padding-left: 128px !important; }
-body:has(.mn-skin-btn) .mn-stepbar { padding-left: 128px; }

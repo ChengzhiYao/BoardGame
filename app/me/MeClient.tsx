@@ -1,5 +1,5 @@
 'use client';
-import { FrameAvatar, LevelBar, CheckinCard, FramePicker, BgPicker, BubblePicker } from '@/components/Progress';
+import { FrameAvatar, LevelBar, CheckinCard, FramePicker, BgPicker, BubblePicker, SkinPicker } from '@/components/Progress';
 // 我的收藏：称号墙 + 汤谱 + 结局 + 调查员档案
 import { useEffect, useState } from 'react';
 import { getClientLang } from '@/lib/i18n';
@@ -75,6 +75,7 @@ export default function MeClient() {
 
         <FramePicker prog={d.prog} en={en} onChange={setFrame} />
         <BubblePicker prog={d.prog} en={en} />
+        <SkinPicker en={en} />
         <BgPicker prog={d.prog} en={en} />
 
         {/* 称号墙 */}

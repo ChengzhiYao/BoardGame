@@ -11,7 +11,7 @@ export default function RanksCard({ en }: { en: boolean }) {
   const top = d?.cats?.games?.top?.[0];
   const topName = top ? d.people?.[top.id]?.name : null;
   return (
-    <a href="/ranks" className="group w-full rounded-2xl px-4 py-3 flex items-center gap-3.5 border border-[#e6c76e]/25 hover:border-[#e6c76e]/50 transition-colors" style={{ background: 'linear-gradient(100deg, rgba(230,199,110,.13), rgba(11,12,15,.7) 65%)' }}>
+    <a href="/ranks" className="group w-full rounded-2xl px-4 py-3 flex items-center gap-3.5 border border-[#e6c76e]/25 hover:border-[#e6c76e]/50 transition-colors backdrop-blur-md" style={{ background: 'linear-gradient(100deg, rgba(230,199,110,.13), rgba(11,12,15,.7) 65%), rgba(11,12,15,.55)' }}>
       <span className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center bg-[#e6c76e]/15 border border-[#e6c76e]/25 text-[#e6c76e]"><Icon n="trophy" size={20} /></span>
       <span className="min-w-0 flex-1">
         <span className="block font-serif text-[15.5px] text-[#f6ecd0]">{en ? 'Leaderboard' : '排行榜'}{best ? <span className="ml-2 text-[12px] text-[#e6c76e]">{en ? `#${best[1].rank} this week` : `本周第 ${best[1].rank} 名`}</span> : null}</span>

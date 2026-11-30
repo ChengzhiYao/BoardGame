@@ -42,8 +42,8 @@ export function DailyCard({ en }: { en: boolean }) {
   const done = !!d.me;
   return (
     <button onClick={async () => { if (done) { window.location.href = '/daily'; return; } setBusy(true); await startDaily(en ? 'en' : 'zh'); setBusy(false); }}
-      className="group relative w-full overflow-hidden text-left rounded-2xl px-4 py-3.5 sm:px-5 flex items-center gap-3.5 border border-[#8fd3b8]/30 hover:border-[#8fd3b8]/55 transition-colors"
-      style={{ background: 'linear-gradient(100deg, rgba(63,125,112,.28), rgba(63,125,112,.06) 60%, rgba(11,12,15,.7))' }}>
+      className="group relative w-full overflow-hidden text-left rounded-2xl px-4 py-3.5 sm:px-5 flex items-center gap-3.5 border border-[#8fd3b8]/30 hover:border-[#8fd3b8]/55 transition-colors backdrop-blur-md"
+      style={{ background: 'linear-gradient(100deg, rgba(63,125,112,.28), rgba(63,125,112,.06) 60%, rgba(11,12,15,.7)), rgba(11,12,15,.55)' }}>
       <span className="shrink-0 w-12 h-12 rounded-xl flex flex-col items-center justify-center bg-[#0b0c0f]/60 border border-[#8fd3b8]/25">
         <span className="text-[9px] tracking-[.2em] text-[#8fd3b8]/80">{en ? 'NO.' : '第'}</span>
         <span className="font-serif text-[18px] leading-none text-[#e6f5ef]">{d.no}</span>

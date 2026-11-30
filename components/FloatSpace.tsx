@@ -2,7 +2,7 @@
 // 「我的大厅」电脑版：面板悬浮在 3D 背景里，像空间计算里的窗口一样随意拖动。
 // - 拖动面板任意位置都能拖（移动超过 5px 才算拖，不影响点击）；松手带惯性滑停
 // - 轻微上下漂浮 + 跟鼠标的 3D 视差倾斜；拖起时放大、阴影加深、置顶
-// - 位置按人记在本机（localStorage）；没拖过的面板自动按两列排好；「整理」一键复位
+// - 每次打开都是排好的两列；拖动只在这次打开期间有效，「整理」一键复位
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export type FloatItem = { id: string; col: 0 | 1; node: React.ReactNode; depth?: number };
@@ -23,8 +23,7 @@ export function useSpaceMode() {
   return on;
 }
 
-function load(): Record<string, Pos> { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } }
-function save(p: Record<string, Pos>) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {} }
+function save(_p: Record<string, Pos>) {} // 不跨次保存：每次打开都是排好的
 
 export default function FloatSpace({ items, resetSignal }: { items: FloatItem[]; resetSignal: number }) {
   const wrap = useRef<HTMLDivElement | null>(null);
@@ -39,7 +38,7 @@ export default function FloatSpace({ items, resetSignal }: { items: FloatItem[];
 
   useEffect(() => {
     reduce.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setMoved(load());
+    try { localStorage.removeItem(KEY); } catch {} // 旧版本存过位置，清掉
     const r = () => setVw(window.innerWidth);
     r(); window.addEventListener('resize', r);
     return () => window.removeEventListener('resize', r);
@@ -105,7 +104,7 @@ export default function FloatSpace({ items, resetSignal }: { items: FloatItem[];
       const d = drag.current; if (!d) return;
       const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
       if (!d.on) {
-        if (Math.hypot(dx, dy) < 5) return;
+        if (Math.hypot(dx, dy) < 9) return; // 点卡片时手抖不算拖
         d.on = true; setActive(d.id); setOrder((o) => [...o.filter((x) => x !== d.id), d.id]);
         document.body.style.userSelect = 'none';
       }

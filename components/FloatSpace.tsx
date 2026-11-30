@@ -179,6 +179,17 @@ export default function FloatSpace({ items, resetSignal }: { items: FloatItem[];
         .mn-fp:hover{cursor:grab}.mn-fp.on,.mn-fp.on *{cursor:grabbing!important}
         @media (prefers-reduced-motion: reduce){.mn-fp .bob{animation:none}.mn-fp .tilt{transform:none}}
       `}</style>
+      {/* 排版:右上角两个小按钮(恢复默认 / 保存现在的排版) */}
+      <div className="fixed z-30 right-4 flex gap-2" style={{ top: 'calc(env(safe-area-inset-top) + 68px)' }}>
+        {([['reset', '恢复默认排版', 'Reset to default layout', <><path key="a" d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path key="b" d="M3 3v5h5" /></>],
+           ['save', '保存现在的排版', 'Save this layout', <><path key="a" d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><path key="b" d="M17 21v-8H7v8M7 3v5h8" /></>]] as const).map(([a, zh, en, icon]) => (
+          <button key={a} onClick={() => window.dispatchEvent(new CustomEvent('mn-layout', { detail: a }))} title={document.documentElement.lang === 'en' ? en : zh} aria-label={zh}
+            className="group relative w-9 h-9 rounded-full flex items-center justify-center bg-black/35 backdrop-blur-md border border-white/15 text-parchment/70 hover:text-parchment hover:border-white/30">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
+            <span className="pointer-events-none absolute top-full mt-2 right-0 whitespace-nowrap px-2.5 py-1 rounded-md bg-black/70 text-[11.5px] text-parchment/90 opacity-0 group-hover:opacity-100 transition-opacity">{zh}</span>
+          </button>
+        ))}
+      </div>
       {toast && <div className="fixed z-[95] left-1/2 -translate-x-1/2 top-20 px-4 py-2 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[13px] text-parchment/90">{toast}</div>}
       {items.map((it, i) => {
         const p = posOf(it.id);

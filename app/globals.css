@@ -204,3 +204,58 @@ body:has(.mn-exit) .mn-stepbar { padding-left: 88px; }
 .bb-startrail { background: repeating-radial-gradient(circle at 105% -10%, transparent 0 7px, rgba(180,205,255,.13) 7px 8px), linear-gradient(170deg, #060b1c, #0d1630); color: #e6eeff; border: 1px solid rgba(130,160,230,.4); }
 /* 气泡默认文字颜色 + 失败态 */
 @media (prefers-reduced-motion: reduce) { .bb, .bb::before, .bb::after { animation: none !important; } }
+
+/* ───────── 聊天框主题:克苏鲁(默认) ─────────
+   深海的墨绿黑、氧化的黄铜双线、像古籍的衬线字、若有若无的海底磷光。
+   以后加别的主题:换 data-dock-theme 的值,照这一组 class 另写一套。 */
+[data-dock-theme="cthulhu"] {
+  --dk-ink: #070b0b; --dk-abyss: #0c1614; --dk-deep: #132723; --dk-brass: #a08a55; --dk-brass-dim: rgba(160,138,85,.32);
+  --dk-glow: #7fc4a0; --dk-text: #e3dcc6;
+}
+[data-dock-theme="cthulhu"] .mn-dk {
+  position: relative; color: var(--dk-text);
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(64,120,104,.22), transparent 60%),
+    repeating-radial-gradient(ellipse at 50% 120%, transparent 0 22px, rgba(127,196,160,.025) 22px 23px),
+    linear-gradient(180deg, rgba(12,22,20,.9), rgba(7,11,11,.92));
+  backdrop-filter: blur(14px) saturate(120%);
+  border: 1px solid var(--dk-brass-dim);
+  box-shadow: inset 0 0 0 3px rgba(7,11,11,.85), inset 0 0 0 4px rgba(160,138,85,.14), inset 0 -30px 60px rgba(0,0,0,.35), 0 18px 44px rgba(0,0,0,.55);
+  animation: dkBreath 7s ease-in-out infinite;
+}
+/* 四角的旧徽记 */
+[data-dock-theme="cthulhu"] .mn-dk::before, [data-dock-theme="cthulhu"] .mn-dk::after {
+  content: ''; position: absolute; width: 14px; height: 14px; pointer-events: none; z-index: 20; opacity: .75;
+  background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23a08a55' stroke-width='1.2'%3E%3Cpath d='M1 10C1 5 5 1 10 1'/%3E%3Cpath d='M1 10c3 0 5-2 5-5'/%3E%3Ccircle cx='6.5' cy='6.5' r='1.3'/%3E%3C/svg%3E");
+}
+[data-dock-theme="cthulhu"] .mn-dk::before { top: 5px; left: 5px; }
+[data-dock-theme="cthulhu"] .mn-dk::after { bottom: 5px; right: 5px; transform: rotate(180deg); }
+@keyframes dkBreath { 0%,100% { border-color: rgba(160,138,85,.28); } 50% { border-color: rgba(127,196,160,.38); } }
+[data-dock-theme="cthulhu"] .mn-dk-head { background: linear-gradient(180deg, rgba(12,22,20,.96), rgba(10,18,16,.9)); backdrop-filter: blur(12px); }
+[data-dock-theme="cthulhu"] .mn-dk-line { border-color: transparent; border-image: linear-gradient(90deg, transparent, rgba(160,138,85,.45), transparent) 1; }
+[data-dock-theme="cthulhu"] .mn-dk-head button, [data-dock-theme="cthulhu"] .mn-dk > div:first-child > span { font-family: var(--font-serif, 'Noto Serif SC', serif); letter-spacing: .06em; }
+[data-dock-theme="cthulhu"] .mn-dk-head button.font-medium { color: #f0e6c8; text-shadow: 0 0 10px rgba(127,196,160,.55); position: relative; }
+[data-dock-theme="cthulhu"] .mn-dk-head button.font-medium::after { content: ''; position: absolute; left: 10%; right: 10%; bottom: -5px; height: 1px; background: linear-gradient(90deg, transparent, var(--dk-glow), transparent); }
+[data-dock-theme="cthulhu"] .mn-dk-btn {
+  color: #efe3bf; background: linear-gradient(180deg, rgba(36,52,46,.9), rgba(16,26,23,.95));
+  border: 1px solid rgba(160,138,85,.55); box-shadow: inset 0 1px 0 rgba(240,220,170,.12);
+  font-family: var(--font-serif, 'Noto Serif SC', serif); letter-spacing: .05em; transition: box-shadow .25s, border-color .25s, color .25s;
+}
+[data-dock-theme="cthulhu"] .mn-dk-btn:hover { border-color: var(--dk-glow); color: #fff6dc; box-shadow: inset 0 1px 0 rgba(240,220,170,.12), 0 0 14px rgba(127,196,160,.35); }
+[data-dock-theme="cthulhu"] .mn-dk-input { background: rgba(5,9,9,.75); border: 1px solid rgba(160,138,85,.22); }
+[data-dock-theme="cthulhu"] .mn-dk-input:focus { border-color: rgba(127,196,160,.6); box-shadow: 0 0 0 3px rgba(127,196,160,.12); }
+[data-dock-theme="cthulhu"] .mn-dk-card {
+  background: linear-gradient(90deg, rgba(127,196,160,.06), rgba(255,255,255,.015) 40%);
+  border: 1px solid rgba(160,138,85,.18); border-left: 2px solid rgba(127,196,160,.35);
+  transition: border-color .25s, background .25s;
+}
+[data-dock-theme="cthulhu"] .mn-dk-card:hover { border-color: rgba(160,138,85,.4); border-left-color: var(--dk-glow); }
+[data-dock-theme="cthulhu"] .mn-dk-orb {
+  background: radial-gradient(circle at 35% 30%, rgba(64,120,104,.55), rgba(10,18,16,.95) 65%);
+  border: 1px solid rgba(160,138,85,.55); backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 10px rgba(127,196,160,.25), 0 8px 22px rgba(0,0,0,.5);
+  animation: dkOrb 5.5s ease-in-out infinite;
+}
+@keyframes dkOrb { 0%,100% { box-shadow: inset 0 0 10px rgba(127,196,160,.2), 0 8px 22px rgba(0,0,0,.5); } 50% { box-shadow: inset 0 0 16px rgba(127,196,160,.42), 0 8px 22px rgba(0,0,0,.5), 0 0 14px rgba(127,196,160,.2); } }
+[data-dock-theme="cthulhu"] .mn-dk-orb svg { stroke: #e6d9b0; }
+@media (prefers-reduced-motion: reduce) { [data-dock-theme] .mn-dk, [data-dock-theme] .mn-dk-orb { animation: none; } }

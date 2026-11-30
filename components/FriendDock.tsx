@@ -64,10 +64,7 @@ export default function FriendDock() {
   const [open, setOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
   const inRoom = !!pathname && pathname.startsWith('/room/');
-  // 大厅电脑版的悬浮面板：在这里放「恢复默认 / 保存排版」两个小按钮
-  const [spaceOn, setSpaceOn] = useState(false);
-  useEffect(() => { const f = () => setSpaceOn(!!(window as any).__mnSpace); f(); window.addEventListener('mn-space', f); return () => window.removeEventListener('mn-space', f); }, []);
-  const layoutCmd = (a: 'reset' | 'save') => window.dispatchEvent(new CustomEvent('mn-layout', { detail: a }));
+
   const [dockMin, setDockMin] = useState(false);
   const [dockPos, setDockPos] = useState<{ x: number; y: number }>({ x: 12, y: 64 });
   const [myLoc, setMyLoc] = useState('');
@@ -448,7 +445,7 @@ export default function FriendDock() {
             {inbox.filter((t) => t.unread > 0).map((t) => (
               <div key={'dm' + t.userId} className="flex items-center gap-1.5 text-xs">
                 <span className="truncate flex-1">💬 <b>{t.name}</b> {en ? 'sent ' : '发来 '}{t.unread}{en ? ' msgs' : ' 条消息'}</span>
-                <button onClick={() => openThread(t.userId, t.name)} className="px-2 py-0.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] text-parchment shrink-0">{L('查看', 'View')}</button>
+                <button onClick={() => openThread(t.userId, t.name)} className="px-2 py-0.5 rounded-xl mn-dk-btn shrink-0">{L('查看', 'View')}</button>
               </div>
             ))}
             {graph.incoming.map((r) => (
@@ -476,23 +473,23 @@ export default function FriendDock() {
           </div>
   );
   const lfgBody = (
-    <div className="w-72 rounded-2xl border border-white/10 bg-[#121318] backdrop-blur shadow-2xl overflow-hidden flex flex-col max-h-[42vh]">
-      <div className="flex items-center justify-between px-3 py-2 border-b border-white/10 text-sm shrink-0">
+    <div className="w-72 rounded-2xl mn-dk overflow-hidden flex flex-col max-h-[42vh]">
+      <div className="flex items-center justify-between px-3 py-2 border-b mn-dk-line text-sm shrink-0">
         <span className="text-parchment/80">{L('找队友', 'Find players')}</span>
-        <button onClick={() => setLfgForm((v) => !v)} className="text-xs px-2 py-0.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] text-parchment">{lfgForm ? L('取消', 'Cancel') : L('＋ 发公告', '+ Post')}</button>
+        <button onClick={() => setLfgForm((v) => !v)} className="text-xs px-2 py-0.5 rounded-xl mn-dk-btn">{lfgForm ? L('取消', 'Cancel') : L('＋ 发公告', '+ Post')}</button>
       </div>
       {lfgForm && (
-        <div className="px-3 py-2 border-b border-white/10 space-y-1.5 shrink-0">
-          <input value={lfgGame} onChange={(e) => setLfgGame(e.target.value)} placeholder={L('想玩什么游戏（如 剧本杀/海龟汤）', 'What game? (e.g. Murder Mystery)')} className="w-full px-2.5 py-1.5 rounded-xl bg-[#0e0f13] border border-white/10 text-parchment placeholder:text-parchment/30 text-xs outline-none focus:border-[#c9a96e]/50" />
-          <input value={lfgTimes} onChange={(e) => setLfgTimes(e.target.value)} placeholder={L('常在线时间（如 晚上 8-11 点）', 'Usual online time (e.g. 8–11pm)')} className="w-full px-2.5 py-1.5 rounded-xl bg-[#0e0f13] border border-white/10 text-parchment placeholder:text-parchment/30 text-xs outline-none focus:border-[#c9a96e]/50" />
-          <textarea value={lfgNote} onChange={(e) => setLfgNote(e.target.value)} rows={2} placeholder={L('想找什么样的队友…', 'What players are you looking for…')} className="w-full px-2.5 py-1.5 rounded-xl bg-[#0e0f13] border border-white/10 text-parchment placeholder:text-parchment/30 text-xs outline-none focus:border-[#c9a96e]/50 resize-none" />
+        <div className="px-3 py-2 border-b mn-dk-line space-y-1.5 shrink-0">
+          <input value={lfgGame} onChange={(e) => setLfgGame(e.target.value)} placeholder={L('想玩什么游戏（如 剧本杀/海龟汤）', 'What game? (e.g. Murder Mystery)')} className="w-full px-2.5 py-1.5 rounded-xl mn-dk-input text-parchment placeholder:text-parchment/30 text-xs outline-none focus:border-[#c9a96e]/50" />
+          <input value={lfgTimes} onChange={(e) => setLfgTimes(e.target.value)} placeholder={L('常在线时间（如 晚上 8-11 点）', 'Usual online time (e.g. 8–11pm)')} className="w-full px-2.5 py-1.5 rounded-xl mn-dk-input text-parchment placeholder:text-parchment/30 text-xs outline-none focus:border-[#c9a96e]/50" />
+          <textarea value={lfgNote} onChange={(e) => setLfgNote(e.target.value)} rows={2} placeholder={L('想找什么样的队友…', 'What players are you looking for…')} className="w-full px-2.5 py-1.5 rounded-xl mn-dk-input text-parchment placeholder:text-parchment/30 text-xs outline-none focus:border-[#c9a96e]/50 resize-none" />
           <button onClick={createLfg} className="w-full py-1.5 rounded-xl bg-[#c9a96e]/20 hover:bg-white/10 text-parchment text-xs">{L('发布公告', 'Post')}</button>
         </div>
       )}
       <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-2.5">
         {lfg.length === 0 && <div className="text-xs text-parchment/35 py-8 text-center">{L('还没有组队公告 · 发一个吧', 'No posts yet · create one')}</div>}
         {lfg.map((post) => (
-          <div key={post.id} className="border border-white/10 rounded-xl px-2.5 py-2">
+          <div key={post.id} className="mn-dk-card rounded-xl px-2.5 py-2">
             <div className="flex items-center gap-2">
               <Avatar url={post.author.avatar} name={post.author.name} />
               <div className="flex-1 min-w-0 leading-tight"><div className="truncate text-sm">{post.author.name}</div><div className="text-[10px] text-parchment/35">{ago(post.ts)}</div></div>
@@ -509,10 +506,10 @@ export default function FriendDock() {
               ) : post.applied ? <span className="text-[11px] text-green-400">{L('✓ 已申请', '✓ Applied')}</span>
                 : applyFor === post.id ? (
                   <div className="flex gap-1.5">
-                    <input value={applyMsg} onChange={(e) => setApplyMsg(e.target.value)} placeholder={L('留言（可选）', 'Message (optional)')} className="flex-1 min-w-0 px-2 py-1 rounded-xl bg-[#0e0f13] border border-white/10 text-parchment placeholder:text-parchment/30 text-xs outline-none focus:border-[#c9a96e]/50" />
-                    <button onClick={() => applyLfg(post.id)} className="text-xs px-2 py-1 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] text-parchment shrink-0">{L('提交', 'Submit')}</button>
+                    <input value={applyMsg} onChange={(e) => setApplyMsg(e.target.value)} placeholder={L('留言（可选）', 'Message (optional)')} className="flex-1 min-w-0 px-2 py-1 rounded-xl mn-dk-input text-parchment placeholder:text-parchment/30 text-xs outline-none focus:border-[#c9a96e]/50" />
+                    <button onClick={() => applyLfg(post.id)} className="text-xs px-2 py-1 rounded-xl mn-dk-btn shrink-0">{L('提交', 'Submit')}</button>
                   </div>
-                ) : <button onClick={() => { setApplyFor(post.id); setApplyMsg(''); }} className="text-xs px-2.5 py-0.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] text-parchment">{L('申请', 'Apply')}</button>}
+                ) : <button onClick={() => { setApplyFor(post.id); setApplyMsg(''); }} className="text-xs px-2.5 py-0.5 rounded-xl mn-dk-btn">{L('申请', 'Apply')}</button>}
             </div>
             {post.mine && lfgExpand === post.id && (post.applicants || []).map((ap: any) => {
               const rel = friendIds.has(ap.id) ? 'friend' : outIds.has(ap.id) ? 'out' : inIds.has(ap.id) ? 'in' : 'none';
@@ -523,7 +520,7 @@ export default function FriendDock() {
                     <div className="flex-1 min-w-0 leading-tight"><div className="text-[13px] text-parchment truncate">{ap.name}</div>{ap.message && <div className="text-[11px] text-parchment/55 truncate">{ap.message}</div>}</div>
                   </button>
                   <div className="mt-1.5 flex gap-1.5">
-                    <button onClick={() => invitePlay({ userId: ap.id, name: ap.name, online: !!lobbyById[ap.id], uid: lobbyById[ap.id]?.uid })} className="flex-1 text-[11.5px] py-1 rounded-lg bg-[#7d1d1d] hover:bg-[#8e2323] text-parchment">{L('邀请一起玩', 'Invite to play')}</button>
+                    <button onClick={() => invitePlay({ userId: ap.id, name: ap.name, online: !!lobbyById[ap.id], uid: lobbyById[ap.id]?.uid })} className="flex-1 text-[11.5px] py-1 rounded-lg mn-dk-btn">{L('邀请一起玩', 'Invite to play')}</button>
                     <button onClick={() => openThread(ap.id, ap.name)} className="flex-1 text-[11.5px] py-1 rounded-lg bg-white/[0.07] hover:bg-white/10 text-parchment">{L('私聊', 'Message')}</button>
                     {rel === 'friend' ? <span className="flex-1 text-center text-[11.5px] py-1 text-green-400">{L('已是好友', 'Friends')}</span>
                       : rel === 'out' ? <span className="flex-1 text-center text-[11.5px] py-1 text-parchment/45">{L('已申请好友', 'Requested')}</span>
@@ -539,15 +536,15 @@ export default function FriendDock() {
     </div>
   );
   const changelogBody = (
-    <div onClick={() => clHasNew && markClSeen()} className="w-72 rounded-2xl border border-white/10 bg-[#121318] backdrop-blur shadow-2xl overflow-hidden flex flex-col max-h-[38vh]">
-      <div className="flex items-center justify-between px-3 py-2 border-b border-white/10 text-sm shrink-0">
+    <div onClick={() => clHasNew && markClSeen()} className="w-72 rounded-2xl mn-dk overflow-hidden flex flex-col max-h-[38vh]">
+      <div className="flex items-center justify-between px-3 py-2 border-b mn-dk-line text-sm shrink-0">
         <span className="text-parchment/80 flex items-center gap-1.5">{L('更新公告', "What's new")}{clHasNew && <span className="text-[9px] px-1 py-0.5 rounded-xl bg-[#7d1d1d] text-parchment">NEW</span>}</span>
-        {clAdmin && <button onClick={(e) => { e.stopPropagation(); setClForm((v) => !v); }} className="text-xs px-2 py-0.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] text-parchment">{clForm ? L('取消', 'Cancel') : L('＋ 发布', '+ Post')}</button>}
+        {clAdmin && <button onClick={(e) => { e.stopPropagation(); setClForm((v) => !v); }} className="text-xs px-2 py-0.5 rounded-xl mn-dk-btn">{clForm ? L('取消', 'Cancel') : L('＋ 发布', '+ Post')}</button>}
       </div>
       {clForm && clAdmin && (
-        <div className="px-3 py-2 border-b border-white/10 space-y-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-          <input value={clTitle} onChange={(e) => setClTitle(e.target.value)} placeholder={L('标题', 'Title')} className="w-full px-2.5 py-1.5 rounded-xl bg-[#0e0f13] border border-white/10 text-parchment placeholder:text-parchment/30 text-xs outline-none focus:border-[#c9a96e]/50" />
-          <textarea value={clBody} onChange={(e) => setClBody(e.target.value)} rows={3} placeholder={L('更新内容…', 'Update details…')} className="w-full px-2.5 py-1.5 rounded-xl bg-[#0e0f13] border border-white/10 text-parchment placeholder:text-parchment/30 text-xs outline-none focus:border-[#c9a96e]/50 resize-none" />
+        <div className="px-3 py-2 border-b mn-dk-line space-y-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+          <input value={clTitle} onChange={(e) => setClTitle(e.target.value)} placeholder={L('标题', 'Title')} className="w-full px-2.5 py-1.5 rounded-xl mn-dk-input text-parchment placeholder:text-parchment/30 text-xs outline-none focus:border-[#c9a96e]/50" />
+          <textarea value={clBody} onChange={(e) => setClBody(e.target.value)} rows={3} placeholder={L('更新内容…', 'Update details…')} className="w-full px-2.5 py-1.5 rounded-xl mn-dk-input text-parchment placeholder:text-parchment/30 text-xs outline-none focus:border-[#c9a96e]/50 resize-none" />
           <button onClick={createCl} className="w-full py-1.5 rounded-xl bg-[#c9a96e]/20 hover:bg-white/10 text-parchment text-xs">{L('发布更新', 'Publish')}</button>
         </div>
       )}
@@ -558,7 +555,7 @@ export default function FriendDock() {
           const fresh = Date.now() - e.ts < 7 * 86400000;
           const clean = (t: string) => String(t || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/^\s+/, '');
           return (
-          <div key={e.id} className="border-b border-white/10 last:border-0">
+          <div key={e.id} className="border-b mn-dk-line last:border-0">
             <button onClick={(ev) => { ev.stopPropagation(); setClOpenId(open ? null : e.id); if (clHasNew) markClSeen(); }} className="w-full flex items-start gap-1.5 py-1.5 text-left group">
               {e.ts > clSeenTs && <span className="w-1.5 h-1.5 mt-[7px] rounded-full bg-[#e06060] shrink-0" />}
               <span className={`text-[13px] leading-snug text-parchment flex-1 min-w-0 ${open ? '' : 'line-clamp-2'}`}>{clean(e.title) || L('更新', 'Update')}</span>
@@ -582,17 +579,17 @@ export default function FriendDock() {
   function toggleCl() { setLfgOpen(false); setClOpen((v) => { const nv = !v; if (nv) { setOpen(false); setBellOpen(false); markClSeen(); } return nv; }); }
 
   return (
-    <div className={isDesktop ? 'fixed z-40 text-parchment flex flex-col gap-2 w-72 overflow-y-auto' : inRoom ? 'mn-dock-room fixed right-[52px] top-[max(10px,env(safe-area-inset-top))] z-[55] text-parchment flex flex-col items-end' : 'fixed bottom-3 right-3 z-40 text-parchment'} style={isDesktop ? { left: dockPos.x, top: dockPos.y, maxHeight: `calc(100vh - ${dockPos.y + 12}px)` } : undefined}>
+    <div data-dock-theme="cthulhu" className={isDesktop ? 'fixed z-40 text-parchment flex flex-col gap-2 w-72 overflow-y-auto' : inRoom ? 'mn-dock-room fixed right-[52px] top-[max(10px,env(safe-area-inset-top))] z-[55] text-parchment flex flex-col items-end' : 'fixed bottom-3 right-3 z-40 text-parchment'} style={isDesktop ? { left: dockPos.x, top: dockPos.y, maxHeight: `calc(100vh - ${dockPos.y + 12}px)` } : undefined}>
       {isDesktop && dockMin ? (
-        <button onClick={() => setDockMin(false)} title="展开社交面板" className="relative w-12 h-12 rounded-full bg-[#121318] border border-white/10 backdrop-blur shadow-xl flex items-center justify-center hover:bg-[#121318]">
+        <button onClick={() => setDockMin(false)} title="展开社交面板" className="relative w-12 h-12 rounded-full mn-dk-orb flex items-center justify-center">
           {anyOnline && <span className="absolute inset-0 rounded-full border-2 border-green-400/70 animate-ping pointer-events-none" />}
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f2ead9" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
           {(peopleBadge > 0 || clHasNew) && <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#7d1d1d] text-[10px] flex items-center justify-center border border-fog">{peopleBadge > 0 ? (peopleBadge > 99 ? '99+' : peopleBadge) : '!'}</span>}
         </button>
       ) : (<>
       {(open || isDesktop) && (
-        <div className={`${isDesktop ? 'w-72 max-h-[50%] overflow-y-auto shrink-0' : 'mb-2 w-72 overflow-hidden'} rounded-2xl border border-white/10 bg-[#121318] backdrop-blur shadow-2xl`}>
-          <div onPointerDown={startDrag} onPointerMove={onDragMove} onPointerUp={endDrag} className={`flex items-center gap-2 px-3 py-2 border-b border-white/10 sticky top-0 bg-[#121318] backdrop-blur z-10 ${isDesktop ? 'cursor-move touch-none' : ''}`} title={isDesktop ? '按住拖动面板' : undefined}>
+        <div className={`${isDesktop ? 'w-72 max-h-[50%] overflow-y-auto shrink-0' : 'mb-2 w-72 overflow-hidden'} rounded-2xl mn-dk`}>
+          <div onPointerDown={startDrag} onPointerMove={onDragMove} onPointerUp={endDrag} className={`flex items-center gap-2 px-3 py-2 border-b mn-dk-line sticky top-0 mn-dk-head z-10 ${isDesktop ? 'cursor-move touch-none' : ''}`} title={isDesktop ? '按住拖动面板' : undefined}>
             {isDesktop && <svg width="11" height="11" viewBox="0 0 10 16" fill="currentColor" className="text-parchment/40 shrink-0"><circle cx="2" cy="3" r="1.3" /><circle cx="8" cy="3" r="1.3" /><circle cx="2" cy="8" r="1.3" /><circle cx="8" cy="8" r="1.3" /><circle cx="2" cy="13" r="1.3" /><circle cx="8" cy="13" r="1.3" /></svg>}
             <div className="flex gap-2.5 text-[13px] flex-1 min-w-0 overflow-x-auto no-scrollbar whitespace-nowrap [&>button]:shrink-0">
               {isDesktop && showFriends && <button onClick={() => setTab('messages')} className={tab === 'messages' ? 'text-parchment font-medium' : 'text-parchment/40 hover:text-parchment'}>{L('消息', 'Messages')}{unseen > 0 && <span className="text-[#e06060]"> · {unseen}</span>}</button>}
@@ -601,14 +598,6 @@ export default function FriendDock() {
               {showOnline && <button onClick={() => setTab('online')} className={tab === 'online' ? 'text-parchment font-medium' : 'text-parchment/40 hover:text-parchment'}>{L('在线', 'Online')}{people.length > 0 && <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-400 ml-1 align-middle animate-pulse" />}{people.length > 0 && <span className="text-green-400"> {people.length}</span>}</button>}
               {showPlayers && <button onClick={() => { setTab('players'); setPeer(null); if (dir === null) loadDir(); }} className={tab === 'players' ? 'text-parchment font-medium' : 'text-parchment/40 hover:text-parchment'}>{L('玩家', 'Players')}{Object.keys(lobbyById).length > 0 && <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-400 ml-1 align-middle animate-pulse" />}</button>}
             </div>
-            {isDesktop && spaceOn && pathname === '/play' && <>
-              <button onClick={() => layoutCmd('reset')} title={L('恢复默认排版', 'Reset to default layout')} aria-label={L('恢复默认排版', 'Reset to default layout')} className="shrink-0 w-6 h-6 rounded-md flex items-center justify-center text-parchment/45 hover:text-parchment hover:bg-white/[0.06]">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
-              </button>
-              <button onClick={() => layoutCmd('save')} title={L('保存现在的排版', 'Save this layout')} aria-label={L('保存现在的排版', 'Save this layout')} className="shrink-0 w-6 h-6 rounded-md flex items-center justify-center text-parchment/45 hover:text-parchment hover:bg-white/[0.06]">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><path d="M17 21v-8H7v8M7 3v5h8" /></svg>
-              </button>
-            </>}
             <button onClick={() => (isDesktop ? setDockMin(true) : setOpen(false))} className="text-parchment/50 hover:text-parchment text-base leading-none px-1" title={isDesktop ? '最小化' : undefined}>–</button>
           </div>
           {tab === 'messages' && isDesktop && messagesBody}
@@ -616,7 +605,7 @@ export default function FriendDock() {
           {tab === 'friends' && showFriends && (
             <>
               {graph.incoming.length > 0 && (
-                <div className="px-3 py-2 border-b border-white/10 space-y-1.5">
+                <div className="px-3 py-2 border-b mn-dk-line space-y-1.5">
                   <div className="text-[11px] text-[#e06060]">{L('好友请求', 'Friend requests')}</div>
                   {graph.incoming.map((r) => (
                     <div key={r.id} className="flex items-center gap-2 text-sm">
@@ -627,28 +616,28 @@ export default function FriendDock() {
                   ))}
                 </div>
               )}
-              <div className="px-3 py-2 space-y-1.5 border-b border-white/10 max-h-44 overflow-y-auto">
+              <div className="px-3 py-2 space-y-1.5 border-b mn-dk-line max-h-44 overflow-y-auto">
                 {roster.length === 0 && graph.friends.length === 0 && <div className="text-xs text-parchment/40 py-1">{L('还没有好友 · 去「玩家」里加好友', 'No friends yet · add from Players')}</div>}
                 {roster.map((email) => { const onl = fOnline[email]; const name = email.split('@')[0];
                   return (<div key={'w' + email} className="flex items-center gap-2 text-sm">
                     <Avatar name={name} online={!!onl} />
                     <span className="truncate flex-1" title={email}>{name}</span>
                     {onl && onl.roomId && onl.roomId !== roomId
-                      ? <button onClick={() => requestJoin(onl.roomId!, name)} className="text-xs px-2 py-0.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] text-parchment shrink-0">{L('加入', 'Join')}</button>
+                      ? <button onClick={() => requestJoin(onl.roomId!, name)} className="text-xs px-2 py-0.5 rounded-xl mn-dk-btn shrink-0">{L('加入', 'Join')}</button>
                       : <span className="text-[10px] text-parchment/40 shrink-0">{onl ? (onl.roomId ? L('同房', 'In room') : L('在线', 'Online')) : L('离线', 'Offline')}</span>}
                   </div>); })}
                 {graph.friends.map((f) => { const lob = lobbyById[f.id]; const onl = !!lob || comps.some((c) => c.id === f.id) || !!(f as any).bot;
                   if ((f as any).bot || comps.some((c) => c.id === f.id)) return (<div key={'g' + f.id} className="flex items-center gap-2 text-sm">
                     <Avatar url={f.avatar} name={f.name} frame={(f as any).frame} online />
                     <div className="flex-1 min-w-0 leading-tight"><div className="truncate">{f.name}</div><div className="text-[10px] text-green-400/80 truncate">💬 {L('Linger 好友', 'Linger friend')}</div></div>
-                    <button onClick={() => openThread(f.id, f.name)} className="text-xs px-2 py-0.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] text-parchment shrink-0">{L('私聊', 'Chat')}</button>
+                    <button onClick={() => openThread(f.id, f.name)} className="text-xs px-2 py-0.5 rounded-xl mn-dk-btn shrink-0">{L('私聊', 'Chat')}</button>
                   </div>);
                   return (<div key={'g' + f.id} className="flex items-center gap-2 text-sm">
                     <Avatar url={f.avatar} name={f.name} frame={(f as any).frame} online={onl} />
                     <div className="flex-1 min-w-0 leading-tight"><div className="truncate">{f.name}</div>{(lobbyById[f.id]?.loc || f.loc) && <div className="text-[10px] text-parchment/35 truncate">📍 {lobbyById[f.id]?.loc || f.loc}</div>}</div>
                     {onl && lob!.roomId && lob!.roomId !== roomId && <button onClick={() => requestJoin(lob!.roomId!, f.name)} className="text-[10px] px-2 py-0.5 rounded-xl bg-white/[0.06] text-parchment/70 shrink-0">{L('加入', 'Join')}</button>}
                     {(!onl || !lob!.roomId) && <button onClick={() => invitePlay({ uid: lob?.uid, userId: f.id, name: f.name, online: onl })} className="text-[10px] px-2 py-0.5 rounded-xl bg-white/[0.06] text-parchment/70 hover:bg-white/10 shrink-0">{L('邀请', 'Invite')}</button>}
-                    {onl ? <button onClick={() => openDm({ uid: lob!.uid, name: f.name, roomId: lob!.roomId, userId: f.id })} className="text-xs px-2 py-0.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] text-parchment shrink-0">{L('私聊', 'Chat')}</button> : <span className="text-[10px] text-parchment/40 shrink-0">{L('离线', 'Offline')}</span>}
+                    {onl ? <button onClick={() => openDm({ uid: lob!.uid, name: f.name, roomId: lob!.roomId, userId: f.id })} className="text-xs px-2 py-0.5 rounded-xl mn-dk-btn shrink-0">{L('私聊', 'Chat')}</button> : <span className="text-[10px] text-parchment/40 shrink-0">{L('离线', 'Offline')}</span>}
                   </div>); })}
               </div>
             </>
@@ -660,7 +649,7 @@ export default function FriendDock() {
                 <div key={'lc' + c.id} className="flex items-center gap-2 text-sm py-1">
                   <Avatar url={c.avatar} name={c.name} online />
                   <div className="flex-1 min-w-0 leading-tight"><div className="truncate">{c.name}</div><div className="text-[10px] text-green-400/80 truncate">💬 {L('你的 Linger 好友', 'Your Linger friend')}</div></div>
-                  <button onClick={() => openThread(c.id, c.name)} className="text-xs px-2 py-0.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] text-parchment shrink-0">{L('私聊', 'Chat')}</button>
+                  <button onClick={() => openThread(c.id, c.name)} className="text-xs px-2 py-0.5 rounded-xl mn-dk-btn shrink-0">{L('私聊', 'Chat')}</button>
                 </div>
               ))}
               {people.length === 0 && comps.length === 0 && <div className="text-xs text-parchment/40 py-8 text-center">{L('现在没有其他人在线', 'No one else online now')}</div>}
@@ -670,7 +659,7 @@ export default function FriendDock() {
                   <div className="flex-1 min-w-0 leading-tight"><div className="truncate">{p.name}</div>{(() => { const md = (p.userId && playing[p.userId]?.mode) || p.mode; const rid = (p.userId && playing[p.userId]?.roomId) || p.roomId; return (rid && md) ? <div className="text-[10px] text-green-400/80 truncate">🎮 {L('正在玩 ', 'Playing ')}{MODE_LABEL[md] ? (en ? MODE_LABEL[md].en : MODE_LABEL[md].zh) : md}</div> : p.loc ? <div className="text-[10px] text-parchment/35 truncate">📍 {p.loc}</div> : null; })()}</div>
                   {(() => { const rid = (p.userId && playing[p.userId]?.roomId) || p.roomId; return rid && rid !== roomId ? <button onClick={() => requestJoin(rid, p.name)} className="text-[10px] px-2 py-0.5 rounded-xl bg-white/[0.06] text-parchment/70 shrink-0">{L('加入', 'Join')}</button> : null; })()}
                   {(() => { const rid = (p.userId && playing[p.userId]?.roomId) || p.roomId; return !rid ? <button onClick={() => invitePlay({ uid: p.uid, userId: p.userId, name: p.name, online: true })} className="text-[10px] px-2 py-0.5 rounded-xl bg-white/[0.06] text-parchment/70 hover:bg-white/10 shrink-0">{L('邀请', 'Invite')}</button> : null; })()}
-                  <button onClick={() => openDm(p)} className="text-xs px-2 py-0.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] text-parchment shrink-0">{L('私聊', 'Chat')}</button>
+                  <button onClick={() => openDm(p)} className="text-xs px-2 py-0.5 rounded-xl mn-dk-btn shrink-0">{L('私聊', 'Chat')}</button>
                 </div>
               ))}
             </div>
@@ -754,7 +743,7 @@ export default function FriendDock() {
                   <button onClick={() => openThread(pp.id, pp.name)} className="text-xs px-1.5 py-0.5 rounded-xl bg-white/[0.06] hover:bg-white/10 text-parchment shrink-0">{L('私聊', 'Chat')}</button>
                   {st === 'ok' ? <span className="text-[10px] text-green-400 shrink-0">{L('✓邀请', '✓ Invited')}</span>
                     : st === 'sending' ? <span className="text-[10px] text-parchment/40 shrink-0">…</span>
-                    : <button onClick={() => invite(pp.id)} className="text-xs px-2 py-0.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] text-parchment shrink-0" title={L('邮件邀请一起玩', 'Email invite to play')}>{st && st !== 'ok' ? st : L('邀请', 'Invite')}</button>}
+                    : <button onClick={() => invite(pp.id)} className="text-xs px-2 py-0.5 rounded-xl mn-dk-btn shrink-0" title={L('邮件邀请一起玩', 'Email invite to play')}>{st && st !== 'ok' ? st : L('邀请', 'Invite')}</button>}
                 </div>); })}
             </div>
           )}
@@ -765,8 +754,8 @@ export default function FriendDock() {
       {isDesktop && changelogBody}
 
       {!isDesktop && bellOpen && (
-        <div className="mb-2 w-64 rounded-2xl border border-white/10 bg-[#121318] backdrop-blur shadow-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-2 border-b border-white/10 text-sm">
+        <div className="mb-2 w-64 rounded-2xl mn-dk overflow-hidden">
+          <div className="flex items-center justify-between px-3 py-2 border-b mn-dk-line text-sm">
             <span className="text-parchment/80">{L('消息', 'Messages')}</span>
             <button onClick={() => setBellOpen(false)} className="text-parchment/50 hover:text-parchment text-base leading-none px-1">–</button>
           </div>
@@ -779,8 +768,8 @@ export default function FriendDock() {
         const rel = pid && friendIds.has(pid) ? 'friend' : pid && outIds.has(pid) ? 'out' : pid && inIds.has(pid) ? 'in' : 'none';
         return (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setProfile(null)}>
-          <div className="w-full max-w-sm rounded-2xl bg-[#121318] border border-white/10 shadow-2xl overflow-hidden text-parchment" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
+          <div className="w-full max-w-sm rounded-2xl mn-dk overflow-hidden text-parchment" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-4 py-2.5 border-b mn-dk-line">
               <span className="text-sm text-parchment/70">{L('玩家资料', 'Player profile')}</span>
               <button onClick={() => setProfile(null)} className="text-parchment/50 hover:text-parchment text-base leading-none px-1">✕</button>
             </div>
@@ -795,12 +784,12 @@ export default function FriendDock() {
                     <div className="text-[11px] text-parchment/40">{profile.lastSeen ? L('最近在线 ', 'Last seen ') + ago(profile.lastSeen, en) : L('从未上线', 'Never online')}{profile.joinedAt ? L(' · 加入于 ', ' · joined ') + new Date(profile.joinedAt).toLocaleDateString() : ''}</div>
                   </div>
                 </div>
-                {profile.bio && <div className="text-sm text-parchment/75 bg-[#0e0f13]/40 border border-white/10 rounded-xl px-3 py-2 mb-3 whitespace-pre-wrap">{profile.bio}</div>}
+                {profile.bio && <div className="text-sm text-parchment/75 bg-[#0e0f13]/40 mn-dk-card rounded-xl px-3 py-2 mb-3 whitespace-pre-wrap">{profile.bio}</div>}
                 <div className="text-xs text-parchment/50 mb-1.5">{L('玩过的游戏 · 共 ', 'Games played · ')}{profile.gamesPlayed}{L(' 局', ' total')}</div>
                 <div className="max-h-40 overflow-y-auto space-y-1 mb-3">
                   {(!profile.games || profile.games.length === 0) && <div className="text-xs text-parchment/35 py-2">{L('还没有游戏记录', 'No game history')}</div>}
                   {(profile.games || []).map((g: any, i: number) => (
-                    <div key={i} className="flex items-center justify-between text-xs border-b border-white/10 py-1">
+                    <div key={i} className="flex items-center justify-between text-xs border-b mn-dk-line py-1">
                       <span className="text-parchment/80">{en ? (MODE_EN[g.mode] || g.modeName) : g.modeName}{g.ended ? '' : L(' ·进行中', ' · ongoing')}</span>
                       <span className="text-parchment/35">{new Date(g.ts).toLocaleDateString()}</span>
                     </div>
@@ -821,22 +810,22 @@ export default function FriendDock() {
       {!isDesktop && clOpen && <div className="mb-2">{changelogBody}</div>}
 
       {!isDesktop && <div className={inRoom ? 'flex items-center gap-2' : 'flex items-center gap-2 justify-end'}>
-        {!inRoom && <button onClick={toggleCl} title={L('更新公告', "What's new")} className="relative w-10 h-10 rounded-full bg-[#121318] border border-white/10 backdrop-blur shadow-xl flex items-center justify-center hover:bg-[#121318]">
+        {!inRoom && <button onClick={toggleCl} title={L('更新公告', "What's new")} className="relative w-10 h-10 rounded-full mn-dk-orb flex items-center justify-center">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#f2ead9" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z" /><line x1="9" y1="13" x2="15" y2="13" /><line x1="9" y1="17" x2="13" y2="17" /></svg>
           {clHasNew && <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#7d1d1d] border-2 border-fog" />}
         </button>}
         {showLfg && !inRoom && (
-          <button onClick={toggleLfg} title={L('找队友', 'Find players')} className="relative w-10 h-10 rounded-full bg-[#121318] border border-white/10 backdrop-blur shadow-xl flex items-center justify-center hover:bg-[#121318]">
+          <button onClick={toggleLfg} title={L('找队友', 'Find players')} className="relative w-10 h-10 rounded-full mn-dk-orb flex items-center justify-center">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f2ead9" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l18-5v12L3 14z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg>
           </button>
         )}
         {showFriends && (
-          <button onClick={toggleBell} title={L('消息', 'Messages')} className="relative w-10 h-10 rounded-full bg-[#121318] border border-white/10 backdrop-blur shadow-xl flex items-center justify-center hover:bg-[#121318]">
+          <button onClick={toggleBell} title={L('消息', 'Messages')} className="relative w-10 h-10 rounded-full mn-dk-orb flex items-center justify-center">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f2ead9" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
             {unseen > 0 && <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#7d1d1d] text-[10px] flex items-center justify-center">{unseen}</span>}
           </button>
         )}
-        <button onClick={toggleDock} title={L('好友 / 在线 / 玩家', 'Friends / Online / Players')} className="relative w-12 h-12 rounded-full bg-[#121318] border border-white/10 backdrop-blur shadow-xl flex items-center justify-center hover:bg-[#121318]">
+        <button onClick={toggleDock} title={L('好友 / 在线 / 玩家', 'Friends / Online / Players')} className="relative w-12 h-12 rounded-full mn-dk-orb flex items-center justify-center">
           {anyOnline && <span className="absolute inset-0 rounded-full border-2 border-green-400/70 animate-ping pointer-events-none" />}
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f2ead9" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
           {peopleBadge > 0 && <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#7d1d1d] text-[10px] font-medium flex items-center justify-center border border-fog">{peopleBadge > 99 ? '99+' : peopleBadge}</span>}
@@ -845,7 +834,7 @@ export default function FriendDock() {
       </>)}
       {knockOut && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => setKnockOut(null)}>
-          <div onClick={(e) => e.stopPropagation()} className="w-72 rounded-2xl border border-white/10 bg-[#121318] shadow-2xl p-5 text-center">
+          <div onClick={(e) => e.stopPropagation()} className="w-72 rounded-2xl mn-dk p-5 text-center">
             <div className="text-3xl mb-2 animate-pulse">🚪</div>
             <div className="text-sm text-parchment/85">{en ? `Asking ${knockOut.name} to let you in…` : `正在申请加入 ${knockOut.name} 的房间…`}</div>
             <div className="text-xs text-parchment/45 mt-1">{en ? 'Waiting for them to accept' : '等待对方同意'}</div>
@@ -877,7 +866,7 @@ export default function FriendDock() {
           </div>
         </div>
       )}
-      {tip && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[130] px-4 py-2 rounded-full bg-[#0e0f13] border border-white/10 text-parchment text-sm shadow-xl">{tip}</div>}
+      {tip && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[130] px-4 py-2 rounded-full mn-dk-input text-parchment text-sm shadow-xl">{tip}</div>}
     </div>
   );
 }

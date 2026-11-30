@@ -13,7 +13,9 @@ export async function POST(req: Request) {
   const admin = createAdminClient();
   const { data: me } = await admin.from('players').select('id').eq('room_id', roomId).eq('user_id', user.id).maybeSingle();
   if (!me) return NextResponse.json({ ok: false }, { status: 403 });
-  const { data: room } = await admin.from('rooms').select('host_user_id, companion').eq('id', roomId).maybeSingle();
+  const { data: room } = await admin.from('rooms').select('host_user_id, companion, daily_day, game_state').eq('id', roomId).maybeSingle();
+  // 每日一汤:离开不算放弃,房间留着,回来接着答(只有猜中或看汤底才结束)
+  if ((room as any)?.daily_day && room?.host_user_id === user.id) { await admin.from('players').update({ is_online: false }).eq('room_id', roomId).eq('user_id', user.id); return NextResponse.json({ ok: true }); }
   if (room?.host_user_id === user.id) {
     await admin.from('rooms').update({ game_state: 'ended' }).eq('id', roomId);
     await admin.from('players').update({ is_online: false }).eq('room_id', roomId);

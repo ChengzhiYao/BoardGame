@@ -23,8 +23,15 @@ export async function POST(req: Request) {
   const admin = createAdminClient();
 
   // 已有这一天的局 → 回去
-  const { data: mine } = await admin.from('rooms').select('id, created_at').eq('host_user_id', user.id).eq('daily_day', day).eq('language', lang).order('created_at', { ascending: false }).limit(1);
-  if (mine?.[0]) return NextResponse.json({ roomId: mine[0].id, url: `/room/${mine[0].id}` });
+  const { data: mine } = await admin.from('rooms').select('id, created_at, game_state').eq('host_user_id', user.id).eq('daily_day', day).eq('language', lang).order('created_at', { ascending: false }).limit(1);
+  if (mine?.[0]) {
+    // 中途离开过(离开会把房间标成结束),但还没有成绩:重新打开接着玩,而不是卡在一个「已结束」的空房间
+    if (mine[0].game_state === 'ended') {
+      const { data: res } = await admin.from('daily_results').select('day').eq('user_id', user.id).eq('lang', lang).eq('day', day).maybeSingle();
+      if (!res) { await admin.from('rooms').update({ game_state: 'playing' }).eq('id', mine[0].id); await admin.from('players').update({ is_online: true }).eq('room_id', mine[0].id).eq('user_id', user.id); }
+    }
+    return NextResponse.json({ roomId: mine[0].id, url: `/room/${mine[0].id}` });
+  }
 
   const daily = isToday ? await ensureDaily(admin, lang, day) : (await admin.from('daily_soup').select('day, no, lib_id').eq('day', day).eq('lang', lang).maybeSingle()).data;
   if (!daily) return NextResponse.json({ error: lang === 'en' ? 'No puzzle for that day' : '那天没有每日一汤' }, { status: 404 });

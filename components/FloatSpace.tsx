@@ -132,7 +132,8 @@ export default function FloatSpace({ items, resetSignal }: { items: FloatItem[];
         setMoved((m) => { const n = { ...m, [id]: { x: clampX(p.x), y: Math.max(TOP - 30, p.y) } }; save(n); return n; });
         setLive((l) => { const n = { ...l }; delete n[id]; return n; });
       };
-      if (reduce.current || Math.hypot(vx, vy) < 1.5) { finish(); return; }
+      if (reduce.current || document.hidden || Math.hypot(vx, vy) < 1.5) { finish(); return; }
+      setTimeout(() => { if (Math.hypot(vx, vy) > 0.4) { cancelAnimationFrame(raf); vx = vy = 0; finish(); } }, 1500); // 后台标签页里 rAF 会暂停，兜底存位置
       const step = () => {
         vx *= 0.9; vy *= 0.9; p = { x: clampX(p.x + vx), y: Math.max(TOP - 30, p.y + vy) };
         setLive((l) => ({ ...l, [id]: p }));

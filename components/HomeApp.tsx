@@ -392,6 +392,18 @@ function AdminPanel({ lang }: { lang: Lang }) {
       {s.traffic && <div>{en ? '7d visitors' : '近7天访客'} {s.traffic.uv7d} · {en ? 'from search' : '自然搜索'} <span className="text-eldritch">{s.traffic.organic7d}</span></div>}
       {s.traffic && s.traffic.topRefs?.length > 0 && <div className="text-parchment/40 truncate">{en ? 'src' : '来源'}: {s.traffic.topRefs.map((r: any) => `${r.ref}·${r.n}`).join('  ')}</div>}
       {s.traffic && s.traffic.topPages?.length > 0 && <div className="text-parchment/40 truncate">{en ? 'top' : '热门页'}: {s.traffic.topPages.map((r: any) => `${r.path}·${r.n}`).join('  ')}</div>}
+      {s.modeAll && <div className="text-parchment/40 truncate">{en ? 'all modes' : '各玩法累计'}: {Object.entries(s.modeAll).sort((a: any, b: any) => b[1] - a[1]).map(([k, n]: any) => `${k}·${n}`).join('  ')}</div>}
+      {Array.isArray(s.trend) && s.trend.length > 0 && (
+        <details className="pt-1 mt-1 border-t border-eldritch/15">
+          <summary className="cursor-pointer text-parchment/80">📈 {en ? '14-day trend' : '近14天趋势'}</summary>
+          <table className="mt-1 w-full text-[11px] tabular-nums">
+            <thead className="text-parchment/40"><tr><td>{en ? 'day' : '日期'}</td><td>{en ? 'visitors' : '访客'}</td><td>{en ? 'search' : '搜索'}</td><td>{en ? 'games' : '开局'}</td><td>{en ? 'players' : '玩家'}</td><td>{en ? 'new' : '新玩家'}</td><td>{en ? 'modes' : '玩法'}</td></tr></thead>
+            <tbody>{[...s.trend].reverse().map((d: any) => (
+              <tr key={d.day}><td>{d.day.slice(5)}</td><td>{d.uv}</td><td>{d.organic}</td><td>{d.rooms}</td><td>{d.players}</td><td>{d.newUsers}</td><td className="text-parchment/40 truncate">{Object.entries(d.modes || {}).map(([k, n]: any) => `${k}${n}`).join(' ')}</td></tr>
+            ))}</tbody>
+          </table>
+        </details>
+      )}
     </div>
   );
 }

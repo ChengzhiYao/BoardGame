@@ -37,6 +37,8 @@ export async function POST(req: Request) {
     });
     await admin.from('api_usage').insert({ room_id: roomId, kind: 'llm_main', model: usage.model, prompt_tokens: usage.promptTokens, completion_tokens: usage.completionTokens, latency_ms: usage.latencyMs });
 
+    // 兜底防剧透:没猜中时,点评里出现了不少汤底独有、汤面和玩家猜测里都没有的词 → 换成通用提示
+    if (!data.solved && data.comment) { if (leaks(String(data.comment), bot?.bottom || '', puzzle.surface + ' ' + guess)) data.comment = lang === 'en' ? 'Part of it is on track, but the core cause-and-effect isn\'t there yet — keep asking.' : '方向有一部分对了，但核心的因果还没对上，再多问几个问题吧。'; }
     await admin.from('messages').insert({ room_id: roomId, sender_type: 'kp', turn_no: 0, content: (data.solved ? (lang === 'en' ? '✅ Correct!' : '✅ 答对了！') : (lang === 'en' ? '❌ Not quite.' : '❌ 还差一点。')) + (data.comment ? ' ' + data.comment : ''), payload: { type: 'soup_answer' } });
 
     if (data.solved) {
@@ -57,4 +59,15 @@ async function libAudio(admin: any, libId?: string | null): Promise<string | und
   if (!libId) return undefined;
   const { data } = await admin.from('soup_library').select('bottom_audio').eq('id', libId).maybeSingle();
   return data?.bottom_audio || undefined;
+}
+
+// 点评里有几个词只在汤底出现(汤面和玩家猜测都没有)→ 算剧透
+function leaks(comment: string, bottom: string, known: string): boolean {
+  if (!bottom) return false;
+  const zh = (t: string) => { const out = new Set<string>(); const s = t.replace(/[^\u4e00-\u9fff]/g, ' '); for (const w of s.split(/\s+/)) for (let i = 0; i + 1 < w.length; i++) out.add(w.slice(i, i + 2)); return out; };
+  const en = (t: string) => new Set((t.toLowerCase().match(/[a-z]{5,}/g) || []));
+  const k = new Set([...zh(known), ...en(known)]);
+  const b = new Set([...zh(bottom), ...en(bottom)]);
+  const fresh = [...zh(comment), ...en(comment)].filter((x) => b.has(x) && !k.has(x));
+  return new Set(fresh).size >= 3;
 }

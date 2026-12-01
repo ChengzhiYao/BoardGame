@@ -281,7 +281,7 @@ export default function TonightClient({ initial }: { initial: any }) {
           </div>
 
           {showAll && (
-            <div className="absolute inset-0 z-40 bg-[#07080a]/96 overflow-y-auto px-5 pb-40" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 60px)' }}>
+            <div className="absolute inset-0 z-40 bg-[#07080a] overflow-y-auto px-5 pb-40" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 60px)' }}>
               <button onClick={() => setShowAll(false)} className="fixed right-3 z-50 h-9 px-3.5 rounded-full bg-[#c9a96e] text-[#14110a] text-[13px]" style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}>{L('回到大字', 'Back')}</button>
               <article className="max-w-2xl mx-auto space-y-4">
                 <h2 className="font-serif text-[22px] text-[#f7ecd8] text-center mb-4">{s.title}</h2>

@@ -217,7 +217,7 @@ export default function StoryListen({ roomId, en, title, text, url, segs, playba
       </div>
       <button onClick={() => setFullText(true)} className="absolute z-20 left-3 h-8 px-3 rounded-full border border-white/10 bg-black/40 text-[12px] text-parchment/60 inline-flex items-center gap-1.5" style={{ top: 'calc(env(safe-area-inset-top) + 54px)' }}><Icon n="scroll" size={14} />{L('全文', 'Full text')}</button>
       {fullText && (
-        <div className="absolute inset-0 z-40 bg-[#07080a]/96 overflow-y-auto px-5 pb-40" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 60px)' }}>
+        <div className="absolute inset-0 z-40 bg-[#07080a] overflow-y-auto px-5 pb-40" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 60px)' }}>
           <button onClick={() => setFullText(false)} className="fixed right-3 z-50 h-9 px-3.5 rounded-full bg-[#c9a96e] text-[#14110a] text-[13px]" style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}>{L('回到大字', 'Back')}</button>
           <article className="max-w-2xl mx-auto space-y-4">
             <h2 className="font-serif text-[22px] text-[#f7ecd8] text-center mb-4">{title}</h2>

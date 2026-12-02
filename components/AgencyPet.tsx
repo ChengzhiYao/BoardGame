@@ -14,7 +14,7 @@ export default function AgencyPet({ en }: { en: boolean }) {
   const ground = () => window.innerHeight - PH - 6;
   useEffect(() => {
     try { if (sessionStorage.getItem('mn_pet_hide') === '1') setHide(true); } catch {}
-    let x = 6; try { const v = Number(localStorage.getItem('mn_pet_x')); if (v >= 0) x = Math.min(v, window.innerWidth - PW); } catch {}
+    let x = window.innerWidth >= 1024 ? Math.round(window.innerWidth * 0.24) : 6; try { const v = Number(localStorage.getItem('mn_pet_x')); if (v >= 0) x = Math.min(v, window.innerWidth - PW); } catch {}
     setPos({ x, y: ground() });
     const onR = () => setPos((p) => (p ? { x: Math.min(p.x, window.innerWidth - PW), y: ground() } : p)); addEventListener('resize', onR);
     fetch(`/api/agency/peek?lang=${en ? 'en' : 'zh'}`).then((r) => r.json()).then(setD).catch(() => {});
@@ -76,7 +76,7 @@ export default function AgencyPet({ en }: { en: boolean }) {
   const urgent = d.has && (d.done > 0 || d.stuck > 0);
   const onLeft = pos.x < window.innerWidth / 2;
   return (
-    <div className="fixed z-40 select-none" style={{ left: pos.x, top: pos.y, width: PW, height: PH, touchAction: 'none' }}>
+    <div className="fixed z-[60] select-none" style={{ left: pos.x, top: pos.y, width: PW, height: PH, touchAction: 'none' }}>
       {(bubble || urgent) && !st.current.drag && (
         <div className={`absolute bottom-[118px] ${onLeft ? 'left-2 rounded-bl-sm' : 'right-2 rounded-br-sm'} w-max max-w-[230px] rounded-2xl px-3 py-2 text-[12.5px] leading-snug text-[#efe6d2] border border-[#c9a96e]/35 shadow-lg`} style={{ background: 'rgba(20,21,27,.95)' }}>
           <div>{say}</div>

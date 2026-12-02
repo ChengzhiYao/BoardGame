@@ -6,6 +6,7 @@ import Icon from '@/components/Icon';
 import { ATTRS, ATTR_NAME, SCHOOLS, SCHOOL_LINK, FAC, TRAIN_COST, REP_LV, RECRUIT_AT, MAX_LV, type Attr, type School } from '@/lib/agency/data';
 import { chance, teamMax } from '@/lib/agency/engine';
 import { blip, loadBlips } from '@/lib/agency/blip';
+import { TITLES } from '@/lib/agency/cup';
 
 const GOLD = '#c9a96e';
 const OK: Record<string, [string, string, string]> = {
@@ -35,11 +36,14 @@ export default function AgencyClient() {
   const [toast, setToast] = useState<string | null>(null);
   const [pt, setPt] = useState<Record<string, string>>({});
   const [fig, setFig] = useState<Record<string, string>>({});
+  const [rank, setRank] = useState<any>(null);
+  const [squad, setSquad] = useState<string[] | null>(null);
+  const [rankTab, setRankTab] = useState<'cup' | 'all'>('cup');
   const frame = useRef<HTMLIFrameElement | null>(null);
   const L = (zh: string, e: string) => (en ? e : zh);
   // 3D 事务所：把侦探名单发给 iframe，它画场景并回传每个侦探的 3D 头像
   const detKey = A ? JSON.stringify(A.dets.map((d: any) => [d.id, d.school, !!d.busy, !!d.pending, d.look || null])) : '';
-  const post = useCallback(() => { if (!A || !frame.current?.contentWindow) return; frame.current.contentWindow.postMessage({ type: 'room', level: A.level, fac: A.fac }, location.origin); frame.current.contentWindow.postMessage({ type: 'dets', dets: A.dets.map((d: any) => ({ id: d.id, school: d.school, busy: !!d.busy, pending: !!d.pending, look: d.look })) }, location.origin); }, [detKey, A?.level, A?.fac?.archive, A?.fac?.office, A?.fac?.gym]); // eslint-disable-line
+  const post = useCallback(() => { if (!A || !frame.current?.contentWindow) return; frame.current.contentWindow.postMessage({ type: 'room', level: A.level, fac: A.fac, plaque: A.plaque ? (en ? TITLES[A.plaque - 1].en : TITLES[A.plaque - 1].zh) : null }, location.origin); frame.current.contentWindow.postMessage({ type: 'dets', dets: A.dets.map((d: any) => ({ id: d.id, school: d.school, busy: !!d.busy, pending: !!d.pending, look: d.look })) }, location.origin); }, [detKey, A?.level, A?.fac?.archive, A?.fac?.office, A?.fac?.gym]); // eslint-disable-line
   useEffect(() => { post(); }, [post]);
   useEffect(() => {
     const on = (e: MessageEvent) => { if (e.origin !== location.origin) return; if (e.data?.type === 'ready') post(); if (e.data?.type === 'poke') { const d = A?.dets.find((x: any) => x.id === e.data.id); if (d) blip(d.voice); } if (e.data?.type === 'portraits') { setPt((p) => ({ ...p, ...e.data.map })); if (e.data.figs) setFig((p) => ({ ...p, ...e.data.figs })); } };
@@ -54,7 +58,7 @@ export default function AgencyClient() {
       take(j); if (j.fresh?.length) setFresh(j.fresh);
     } catch { setErr('net'); }
   }, []);
-  useEffect(() => { let e = false; try { e = getClientLang() === 'en'; } catch {} setEn(e); load(e); loadBlips(); }, [load]);
+  useEffect(() => { let e = false; try { e = getClientLang() === 'en'; } catch {} setEn(e); load(e); loadBlips(); fetch('/api/agency/rank').then((r) => r.json()).then(setRank).catch(() => {}); }, [load]);
   useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
   const now = Date.now() + skew;
   // 有案子到点了：重新拉一次（服务端结算）
@@ -107,7 +111,11 @@ export default function AgencyClient() {
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[11px] tracking-[.2em] text-parchment/40">{L('雾港 · 1920', 'FOG HARBOR · 1920')}</div>
-              <button className="font-serif text-[24px] text-[#f3ead6] truncate max-w-full text-left" onClick={() => { const n = window.prompt(L('给侦探社起个名字', 'Name your agency'), A.name); if (n) act({ act: 'rename', name: n }); }}>{A.name}</button>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-serif text-[24px] text-[#f3ead6] truncate">{A.name}</span>
+                <button className="shrink-0 h-6 px-2 rounded-full text-[11px] text-parchment/60 border border-white/15 hover:text-parchment" onClick={() => { const n = window.prompt(L('给侦探社起个名字（中英文都可以，16 个字以内）', 'Name your agency (any language, up to 16 characters)'), A.name); if (n && n.trim()) act({ act: 'rename', name: n.trim() }, L('改好了', 'Renamed')); }}>✎ {L('改名', 'Rename')}</button>
+              </div>
+              {A.plaque && <div className="inline-flex items-center gap-1.5 mt-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold" style={{ color: TITLES[A.plaque - 1].color, border: `1px solid ${TITLES[A.plaque - 1].color}66`, background: `${TITLES[A.plaque - 1].color}14` }}>🏆 {en ? TITLES[A.plaque - 1].en : TITLES[A.plaque - 1].zh} · {L('上周', 'last week')}</div>}
             </div>
             <div className="shrink-0 text-right">
               <div className="flex items-center gap-1.5 justify-end text-[#e6c76e] text-[17px] font-semibold"><Icon n="coin" size={16} />{A.cash}</div>
@@ -179,6 +187,47 @@ export default function AgencyClient() {
           <div className="grid grid-cols-2 gap-2">
             {dets.map((d) => <DetCard key={d.id} d={d} en={en} now={now} A={A} pic={pt[d.id]} body={fig[d.id]} onClick={() => { setDet(d); blip(d.voice); frame.current?.contentWindow?.postMessage({ type: 'hop', id: d.id }, location.origin); }} />)}
           </div>
+        </section>
+
+        {/* 雾港侦探杯 + 排行 */}
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <H>{L('雾港侦探杯', 'FOG HARBOR CUP')}</H>
+            <div className="flex gap-1 text-[12px]">
+              {(['cup', 'all'] as const).map((t) => <button key={t} onClick={() => setRankTab(t)} className={`px-2.5 h-7 rounded-full ${rankTab === t ? 'bg-white/10 text-parchment' : 'text-parchment/50'}`}>{t === 'cup' ? L('本周杯赛', 'This week') : L('侦探社总榜', 'All agencies')}</button>)}
+            </div>
+          </div>
+          {rankTab === 'cup' ? (
+            <div className="rounded-xl border border-[#e6c76e]/25 bg-[#e6c76e]/[0.04] px-4 py-3 space-y-3">
+              <p className="text-[12.5px] text-parchment/65 leading-relaxed">{L('每周一届。派 3 名侦探报名，每天晚上 8 点和别的侦探社比一轮：随机抽一种案子，比两项属性，赢 3 分、平 1 分。周日晚上结算，第 1 名拿「雾港最强侦探社」牌匾挂一周，前三名还有赏金（500 / 300 / 150）。', 'One cup a week. Enter 3 detectives; every night at 8pm (ET) they face other agencies on a random case type that tests two skills — 3 points a win, 1 a draw. Sunday night decides it: #1 hangs the “Finest Agency in Fog Harbor” plaque for a week, and the top 3 win 500 / 300 / 150.')}</p>
+              {(() => {
+                const entered = A.squad?.week === A.week ? A.squad.ids : null; const pickIds = squad ?? entered ?? [];
+                return (
+                  <div className="space-y-2">
+                    <div className="text-[12px] text-parchment/55">{entered ? L('本周参赛阵容（可以随时换）：', 'Your squad this week (change any time):') : L('选 3 名侦探报名：', 'Pick 3 detectives to enter:')}</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {dets.filter((d) => !d.pending).map((d) => { const on = pickIds.includes(d.id); return <button key={d.id} onClick={() => setSquad(on ? pickIds.filter((x: string) => x !== d.id) : [...pickIds, d.id].slice(-3))} className={`flex items-center gap-1.5 h-8 pl-1 pr-2.5 rounded-full text-[12.5px] border ${on ? 'border-[#e6c76e] bg-[#e6c76e]/10 text-[#efe6d2]' : 'border-white/12 text-parchment/60'}`}><Face d={d} pic={pt[d.id]} size={24} />{d.name}</button>; })}
+                    </div>
+                    {squad && <button disabled={busy || !squad.length} onClick={async () => { if (await act({ act: 'squad', ids: squad }, L('报名成功，今晚 8 点开打', 'Entered — first round tonight at 8pm ET'))) { setSquad(null); fetch('/api/agency/rank').then((r) => r.json()).then(setRank).catch(() => {}); } }} className="h-9 px-4 rounded-full text-[13px] font-semibold text-ink disabled:opacity-40" style={{ background: GOLD }}>{entered ? L('更新阵容', 'Update squad') : L('报名参赛', 'Enter the cup')}</button>}
+                  </div>
+                );
+              })()}
+              {rank?.cup?.standings?.length > 0 ? (
+                <div className="space-y-1">
+                  <div className="text-[11.5px] text-parchment/45">{L(`积分榜 · 已赛 ${rank.cup.rounds} 轮`, `Standings · ${rank.cup.rounds} round(s) played`)}</div>
+                  {rank.cup.standings.map((e: any) => <div key={e.rank + e.name} className={`flex items-center gap-2 text-[13px] px-2 py-1 rounded-lg ${e.me ? 'bg-[#e6c76e]/10' : ''}`}><span className="w-5 text-parchment/45 tabular-nums">{e.rank}</span><span className="flex-1 truncate text-[#efe6d2]">{e.npc ? String(e.name).split('|')[en ? 1 : 0] : e.name}{e.npc && <span className="text-parchment/35 text-[11px]"> · {L('老牌', 'house')}</span>}</span><span className="text-parchment/50 text-[12px] tabular-nums">{e.w}-{e.d}-{e.l}</span><span className="w-9 text-right text-[#e6c76e] tabular-nums">{e.pts}</span></div>)}
+                </div>
+              ) : <div className="text-[12px] text-parchment/45">{L('第一轮今晚 8 点开打。', 'Round one starts tonight at 8pm ET.')}</div>}
+              {rank?.cup?.matches?.length > 0 && <div className="space-y-1"><div className="text-[11.5px] text-parchment/45">{L('我的比赛', 'My matches')}</div>{rank.cup.matches.map((m: any, i: number) => { const meA = m.mine === 'a'; const opp = (meA ? m.bn : m.an) || ''; const res = !m.win ? L('平', 'Draw') : (m.win === (meA ? m.a : m.b)) ? L('胜', 'Won') : L('负', 'Lost'); return <div key={i} className="text-[12.5px] text-parchment/70">{m.day.slice(5)} · {L('对', 'vs')} {String(opp).split('|')[en ? 1 : 0]} · {m.attrs.map((a: Attr) => ATTR_NAME[a][en ? 1 : 0]).join('+')} · {meA ? m.sa : m.sb}:{meA ? m.sb : m.sa} <b style={{ color: res === L('胜', 'Won') ? '#8fd3b8' : res === L('负', 'Lost') ? '#e8a87c' : '#c9a96e' }}>{res}</b></div>; })}</div>}
+              {rank?.lastFinal && <div className="text-[12px] text-parchment/55">{L('上周：', 'Last week: ')}{rank.lastFinal.map((f: any) => `${['🥇', '🥈', '🥉'][f.rank - 1]} ${String(f.name).split('|')[en ? 1 : 0]}`).join('  ')}</div>}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 space-y-0.5">
+              {(rank?.top || []).map((x: any) => <div key={x.rank} className={`flex items-center gap-2 text-[13px] px-1.5 py-1 rounded-lg ${x.me ? 'bg-[#e6c76e]/10' : ''}`}><span className="w-5 text-parchment/45 tabular-nums">{x.rank}</span><span className="flex-1 truncate text-[#efe6d2]">{x.name}{x.title && <span className="ml-1.5 text-[11px]" style={{ color: TITLES[x.title - 1].color }}>🏆 {en ? TITLES[x.title - 1].en : TITLES[x.title - 1].zh}</span>}</span><span className="text-[12px] text-parchment/50">Lv{x.level} · {x.dets}{L('人', ' det.')}</span><span className="w-12 text-right text-parchment/70 tabular-nums">{x.rep}</span></div>)}
+              {rank?.me && rank.me.rank > 20 && <div className="text-[12px] text-parchment/55 px-1.5 pt-1">{L(`你排第 ${rank.me.rank} 名`, `You're #${rank.me.rank}`)}</div>}
+              {!rank?.top?.length && <div className="text-[12px] text-parchment/45 px-1.5 py-1">{L('还没有侦探社上榜', 'No agencies yet')}</div>}
+            </div>
+          )}
         </section>
 
         {/* 招募指南 */}

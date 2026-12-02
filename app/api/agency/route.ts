@@ -82,6 +82,7 @@ export async function POST(req: Request) {
       case 'build': err = ['archive', 'office', 'gym'].includes(body.fac) ? E.build(A, body.fac as Fac) : 'fac'; break;
       case 'focus': err = E.setFocus(A, String(body.id || '')); break;
       case 'dismiss': err = E.dismiss(A, String(body.id || '')); break;
+      case 'squad': err = E.setSquad(A, Array.isArray(body.ids) ? body.ids.map(String) : [], now); break;
       case 'seen': A.reports.forEach((r) => { r.seen = true; }); break;
       case 'rename': { const n = String(body.name || '').trim().slice(0, 16); if (n) A.name = n; else err = 'name'; break; }
       default: err = 'act';

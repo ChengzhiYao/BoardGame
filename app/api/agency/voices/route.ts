@@ -14,7 +14,7 @@ export async function GET() {
   const ok: Record<string, number[]> = data?.value || {};
   const out: Record<string, string[]> = {};
   for (const [v, ks] of Object.entries(ok)) out[v] = ks.map((k) => store(admin).from('scene-images').getPublicUrl(blipPath(v, k)).data.publicUrl);
-  return NextResponse.json({ ok: true, clips: out }, { headers: { 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=86400' } });
+  return NextResponse.json({ ok: true, clips: out }, { headers: { 'Cache-Control': 'public, s-maxage=300' } });
 }
 
 export async function POST(req: Request) {

@@ -21,6 +21,7 @@ export type Agency = {
   seq: number; boardAt: number; bigWeek?: string; credited: string[];
   tally: Partial<Record<School, number>>; recruited?: Partial<Record<School, number>>; day: { d: string; n: Partial<Record<School, number>> };
   createdAt: number; scanned?: boolean; tut?: boolean;
+  squad?: { week: string; ids: string[] }; titles?: { week: string; rank: number }[];
 };
 
 // —— 随机数
@@ -242,6 +243,14 @@ export function build(A: Agency, f: Fac): string | null {
   if (A.cash < cost) return 'cash';
   A.cash -= cost; A.fac[f] = lv + 1; return null;
 }
+// 杯赛按纽约时间算：每周一 0 点开新一届
+export function etDay(now: number) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now)); }
+export function etWeek(now: number) { const d = new Date(etDay(now) + 'T12:00:00Z'); const k = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - k); return d.toISOString().slice(0, 10); }
+export function setSquad(A: Agency, ids: string[], now: number): string | null {
+  const ok = ids.filter((id, i) => ids.indexOf(id) === i && A.dets.some((d) => d.id === id && !d.pending)).slice(0, 3);
+  if (!ok.length) return 'team';
+  A.squad = { week: etWeek(now), ids: ok }; return null;
+}
 export function setFocus(A: Agency, id: string): string | null {
   const d = A.dets.find((x) => x.id === id); if (!d) return 'det';
   A.dets.forEach((x) => { if (x.school === d.school) x.focus = x.id === id; }); return null;
@@ -260,6 +269,8 @@ export function view(A: Agency, now: number) {
   const { credited, ...rest } = A;
   return {
     ...rest, now, level: L, slots: slots(A), cap: rosterCap(A),
+    plaque: (() => { const w = new Date(etWeek(now) + 'T12:00:00Z'); w.setUTCDate(w.getUTCDate() - 7); const lw = w.toISOString().slice(0, 10); return (A.titles || []).find((t) => t.week === lw)?.rank || null; })(),
+    week: etWeek(now),
     nextAt: Object.fromEntries((['logic', 'insight', 'occult', 'action'] as School[]).map((s) => [s, nextRecruitAt(recruitedOf(A, s)) ?? null])),
     dets: A.dets.map((d) => ({ ...d, stats: Object.fromEntries(ATTRS.map((a) => [a, statOf(d, a)])), need: xpNeed(d.lv) })),
   };

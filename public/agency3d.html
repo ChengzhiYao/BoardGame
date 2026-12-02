@@ -143,7 +143,7 @@
 
   // —— 事务所：按等级换装。0 破旧小屋 → 1 像样的办公室 → 2 体面的事务所 → 3 豪华
   let room = null, flick = [], rain = null, RN = 0, fire = null;
-  function buildRoom(level, fac) {
+  function buildRoom(level, fac, plaque) {
     if (room) scene.remove(room);
     room = new T.Group(); scene.add(room); flick = []; rain = null; fire = null;
     const tier = level <= 2 ? 0 : level <= 4 ? 1 : level <= 6 ? 2 : 3;
@@ -235,6 +235,15 @@
       // 画
       for (const [x, c] of [[-0.7, 0x4a5a3a], [1.2, 0x3a3a5a]]) { add(mesh(new T.BoxGeometry(0.55, 0.42, 0.03), mat(0xc9a96e, { metalness: 0.7, roughness: 0.3 }), x, 3.05, -2.16)); add(mesh(new T.PlaneGeometry(0.46, 0.33), mat(c), x, 3.05, -2.14)); }
     }
+    // 杯赛冠军牌匾：挂在案件板上方
+    if (plaque) {
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const g2 = cv.getContext('2d');
+      g2.fillStyle = '#2a1d10'; g2.fillRect(0, 0, 512, 128); g2.strokeStyle = '#e6c76e'; g2.lineWidth = 8; g2.strokeRect(8, 8, 496, 112);
+      g2.fillStyle = '#f0d488'; g2.font = 'bold 46px serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(String(plaque).slice(0, 14), 256, 66);
+      const tex = new T.CanvasTexture(cv); tex.encoding = T.sRGBEncoding;
+      const sign = mesh(new T.BoxGeometry(1.3, 0.32, 0.04), [mat(0xc9a96e), mat(0xc9a96e), mat(0xc9a96e), mat(0xc9a96e), new T.MeshStandardMaterial({ map: tex, emissive: 0x332200, emissiveIntensity: 0.3 }), mat(0xc9a96e)], 0.15, 2.95, -2.12);
+      add(sign); light(0xffd890, 0.5, 2.5, 0.15, 3.3, -1.6, false, 0.01);
+    }
     // 设施：档案室 → 档案柜，训练室 → 沙袋，办公室 → 多几把椅子
     const cabN = (fac && fac.archive) || 0; const cabs = (tier >= 1 ? 1 : 0) + cabN;
     for (let i = 0; i < cabs; i++) { add(mesh(new T.BoxGeometry(0.5, 1.2, 0.5), mat(0x4a4f4a, { metalness: 0.4, roughness: 0.6 }), -0.4 - i * 0.55, 0.6, -1.9)); for (let j = 0; j < 3; j++) add(mesh(new T.BoxGeometry(0.12, 0.03, 0.02), mat(0xb89a5a, { metalness: 0.7 }), -0.4 - i * 0.55, 0.3 + j * 0.36, -1.64)); }
@@ -322,7 +331,7 @@
   });
   addEventListener('message', (e) => {
     const m = e.data || {}; if (e.origin !== location.origin) return;
-    if (m.type === 'room' && !PET) buildRoom(m.level || 1, m.fac || {});
+    if (m.type === 'room' && !PET) buildRoom(m.level || 1, m.fac || {}, m.plaque || null);
     if (m.type === 'pause') paused = !!m.on;
     if (m.type === 'drag') { drag.on = !!m.on; drag.vx = Number(m.vx) || 0; }
     if (m.type === 'land') { drag.squash = Math.min(1, (Number(m.v) || 0) / 1400); }

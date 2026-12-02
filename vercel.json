@@ -8,6 +8,10 @@
     {
       "path": "/api/agency/notify",
       "schedule": "23 * * * *"
+    },
+    {
+      "path": "/api/agency/cup",
+      "schedule": "7 1 * * *"
     }
   ]
 }

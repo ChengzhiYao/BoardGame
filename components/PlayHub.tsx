@@ -8,6 +8,7 @@ import { LevelChip, CheckinButton } from '@/components/Progress';
 import OpenRooms from '@/components/OpenRooms';
 import RanksCard from '@/components/RanksCard';
 import TonightCard from '@/components/TonightCard';
+import AgencyCard from '@/components/AgencyCard';
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getClientLang, setClientLang, type Lang } from '@/lib/i18n';
@@ -134,7 +135,7 @@ export default function PlayHub() {
 <>
         <section>
           <SectionLabel>{en ? 'Start a game' : '开一局'}</SectionLabel>
-          <div className="mb-3 space-y-2.5"><DailyCard en={en} /><TonightCard en={en} /><RanksCard en={en} /></div>
+          <div className="mb-3 space-y-2.5"><DailyCard en={en} /><AgencyCard en={en} /><TonightCard en={en} /><RanksCard en={en} /></div>
           {!acct?.whitelisted && <div className="mb-3"><PartyPass en={en} until={acct?.partyUntil} /></div>}
         </section>
 </>
@@ -227,6 +228,7 @@ export default function PlayHub() {
           ...(acct?.loggedIn ? [{ label: en ? 'My account' : '我的账号', href: '/account', icon: 'account' as const, group: 1 }] : []),
           ...(acct?.loggedIn ? [{ label: en ? 'My collection' : '我的收藏', href: '/me', icon: 'trophy' as const, group: 1 }] : []),
           { label: en ? 'Daily Soup' : '每日一汤', href: '/daily', icon: 'play' as const, group: 1 },
+          { label: en ? 'Detective Agency' : '侦探社', href: '/agency', icon: 'book' as const, group: 1 },
           { label: en ? 'Leaderboard' : '排行榜', href: '/ranks', icon: 'trophy' as const, group: 1 },
           { label: en ? 'Tonight’s Ghost Story' : '今夜怪谈', href: '/tonight', icon: 'music' as const, group: 1 },
           { label: en ? 'Prices & my games' : '价格与局数', href: '/upgrade', icon: 'price' as const, group: 1 },

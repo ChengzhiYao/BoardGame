@@ -1,0 +1,338 @@
+'use client';
+// 侦探社：派案、看报告、养侦探、升设施。离线进度由服务端打开时补算，这里只负责显示和倒计时。
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getClientLang } from '@/lib/i18n';
+import Icon from '@/components/Icon';
+import { ATTRS, ATTR_NAME, SCHOOLS, SCHOOL_LINK, FAC, TRAIN_COST, REP_LV, RECRUIT_EVERY, MAX_LV, type Attr, type School } from '@/lib/agency/data';
+import { chance, teamMax } from '@/lib/agency/engine';
+
+const GOLD = '#c9a96e';
+const OK: Record<string, [string, string, string]> = {
+  ok: ['结案', 'Solved', '#8fd3b8'], solved: ['亲自破案', 'You cracked it', '#e6c76e'], fail: ['失手', 'Failed', '#c0453f'], stuck: ['陷入僵局', 'Stuck', '#a78bfa'],
+};
+
+function fmtLeft(ms: number, en: boolean) {
+  if (ms <= 0) return en ? 'done' : '已完成';
+  const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  if (h) return en ? `${h}h ${m}m` : `${h}小时${m}分`;
+  if (m) return en ? `${m}m ${x}s` : `${m}分${x}秒`;
+  return en ? `${x}s` : `${x}秒`;
+}
+const mins = (n: number, en: boolean) => (n >= 60 ? (en ? `${Math.round(n / 6) / 10}h` : `${Math.round(n / 6) / 10} 小时`) : en ? `${n} min` : `${n} 分钟`);
+
+export default function AgencyClient() {
+  const [en, setEn] = useState(false);
+  const [A, setA] = useState<any>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [skew, setSkew] = useState(0);
+  const [, setTick] = useState(0);
+  const [pickCase, setPickCase] = useState<any>(null);
+  const [team, setTeam] = useState<string[]>([]);
+  const [det, setDet] = useState<any>(null);
+  const [fresh, setFresh] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const L = (zh: string, e: string) => (en ? e : zh);
+
+  const take = (j: any) => { if (j?.agency) { setA(j.agency); setSkew(j.agency.now - Date.now()); } };
+  const load = useCallback(async (e: boolean) => {
+    try {
+      const r = await fetch(`/api/agency?lang=${e ? 'en' : 'zh'}`); const j = await r.json();
+      if (!j.ok) { setErr(j.reason || 'error'); return; }
+      take(j); if (j.fresh?.length) setFresh(j.fresh);
+    } catch { setErr('net'); }
+  }, []);
+  useEffect(() => { let e = false; try { e = getClientLang() === 'en'; } catch {} setEn(e); load(e); }, [load]);
+  useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
+  const now = Date.now() + skew;
+  // 有案子到点了：重新拉一次（服务端结算）
+  const nextEnd = useMemo(() => Math.min(...(A?.active || []).map((c: any) => c.end), Infinity), [A]);
+  useEffect(() => { if (nextEnd !== Infinity && now >= nextEnd + 800 && !busy) { setBusy(true); load(en).finally(() => setBusy(false)); } }, [now, nextEnd, busy, en, load]);
+
+  async function act(body: any, okMsg?: string) {
+    setBusy(true);
+    try {
+      const r = await fetch('/api/agency', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, lang: en ? 'en' : 'zh' }) });
+      const j = await r.json(); take(j);
+      if (!j.ok) { setToast(j.reason === 'cash' ? L('钱不够', 'Not enough money') : j.reason === 'busy' ? L('有侦探正忙', 'Someone is busy') : j.reason === 'reload' ? L('请刷新页面', 'Please reload') : L('没成功，再试一次', 'That didn’t work, try again')); if (j.reason === 'reload') load(en); return false; }
+      if (okMsg) setToast(okMsg);
+      return true;
+    } catch { setToast(L('网络不太好', 'Network error')); return false; } finally { setBusy(false); }
+  }
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2200); return () => clearTimeout(t); }, [toast]);
+
+  if (err === 'login') return (
+    <main className="min-h-[100svh] flex flex-col items-center justify-center gap-3 text-center px-6">
+      <div className="font-serif text-[20px] text-[#efe6d2]">{L('先进大厅玩一局，侦探社就开张了', 'Play a game in the hall first to open your agency')}</div>
+      <a href="/play" className="text-[13px] text-[#c9a96e] border-b border-[#c9a96e]/40">{L('去大厅', 'Go to the hall')}</a>
+    </main>
+  );
+  if (!A) return <main className="min-h-[100svh] flex items-center justify-center text-parchment/40">{err ? L('加载失败，刷新试试', 'Couldn’t load — try refreshing') : L('正在打开侦探社…', 'Opening the agency…')}</main>;
+
+  const dets: any[] = A.dets;
+  const byId = (id: string) => dets.find((d) => d.id === id);
+  const lv = A.level as number; const lo = REP_LV.at(lv - 1) ?? 0; const hi = REP_LV.at(lv);
+  const unseen = (A.reports || []).filter((r: any) => !r.seen);
+  const idle = dets.filter((d) => !d.busy && !d.pending);
+  const freshDets = fresh.map(byId).filter(Boolean);
+  const tally = A.tally || {};
+
+  return (
+    <main className="min-h-[100svh] pb-36 text-parchment">
+      <div aria-hidden className="fixed inset-0 -z-10" style={{ background: 'radial-gradient(90% 60% at 50% 0%, rgba(201,169,110,.12), transparent 60%), #0c0d10' }} />
+      <a href="/play" className="fixed left-3 z-30 h-8 px-3 rounded-full flex items-center text-[12.5px] text-parchment/70 border border-white/10 bg-ink/60 backdrop-blur" style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}>← {L('大厅', 'Hall')}</a>
+      <div className="w-full max-w-xl mx-auto px-5 space-y-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 60px)' }}>
+
+        {/* 头部 */}
+        <header className="space-y-3">
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] tracking-[.2em] text-parchment/40">{L('雾港 · 1920', 'FOG HARBOR · 1920')}</div>
+              <button className="font-serif text-[24px] text-[#f3ead6] truncate max-w-full text-left" onClick={() => { const n = window.prompt(L('给侦探社起个名字', 'Name your agency'), A.name); if (n) act({ act: 'rename', name: n }); }}>{A.name}</button>
+            </div>
+            <div className="shrink-0 text-right">
+              <div className="flex items-center gap-1.5 justify-end text-[#e6c76e] text-[17px] font-semibold"><Icon n="coin" size={16} />{A.cash}</div>
+              <div className="text-[11px] text-parchment/45">{L('赏金', 'Funds')}</div>
+            </div>
+          </div>
+          <div>
+            <div className="flex justify-between text-[12px] text-parchment/60"><span>{L(`事务所 ${lv} 级`, `Agency level ${lv}`)}</span><span>{L('声望', 'Rep')} {A.rep}{hi ? ` / ${hi}` : ''}</span></div>
+            <div className="h-1.5 rounded-full bg-white/10 mt-1 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${hi ? Math.min(100, ((A.rep - lo) / (hi - lo)) * 100) : 100}%`, background: GOLD }} /></div>
+            <div className="text-[11px] text-parchment/40 mt-1">{L('等级越高，接到的案子越难、赏金越高', 'Higher level brings harder, better-paid cases')}</div>
+          </div>
+        </header>
+
+        {/* 进行中 */}
+        {A.active.length > 0 && (
+          <section className="space-y-2">
+            <H>{L('办案中', 'On the case')}</H>
+            {A.active.map((c: any) => {
+              const left = c.end - now, pct = Math.max(0, Math.min(100, ((now - c.start) / (c.end - c.start)) * 100));
+              return (
+                <div key={c.id} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+                  <div className="flex justify-between gap-2 text-[14px]"><span className="truncate text-[#efe6d2]">{en ? c.titleEn : c.title}</span><span className="shrink-0 text-[#e6c76e] tabular-nums">{fmtLeft(left, en)}</span></div>
+                  <div className="text-[12px] text-parchment/50 mt-0.5">{(c.team || []).map((id: string) => byId(id)?.name).join(' · ')} · {L('成功率', 'Odds')} {Math.round((c.p || 0) * 100)}%</div>
+                  <div className="h-1 rounded-full bg-white/10 mt-2 overflow-hidden"><div className="h-full" style={{ width: `${pct}%`, background: GOLD }} /></div>
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        {/* 僵局 */}
+        {A.stuck.length > 0 && (
+          <section className="space-y-2">
+            <H>{L('疑难卷宗', 'Cold cases')}</H>
+            {A.stuck.map((c: any) => (
+              <div key={c.id} className="rounded-xl border border-[#a78bfa]/30 bg-[#a78bfa]/[0.06] px-4 py-3">
+                <div className="text-[14px] text-[#efe6d2]">{en ? c.titleEn : c.title}</div>
+                <div className="text-[12.5px] text-parchment/60 mt-1">{L('侦探们卡住了。你亲自解开一碗海龟汤，就能破掉这个案子（赏金 ×1.5）。48 小时内有效。', 'Your detectives are stuck. Solve one soup puzzle yourself to crack it (1.5× reward). Expires in 48h.')}</div>
+                <a href="/daily" className="inline-flex items-center gap-1.5 mt-2 text-[13px] text-[#c4b5fd] border-b border-[#c4b5fd]/40"><Icon n="bowl" size={14} />{L('去喝一碗汤', 'Go solve a soup')}</a>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {/* 案件板 */}
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <H>{L('委托', 'Cases')}</H>
+            <button disabled={busy} onClick={() => act({ act: 'refresh' })} className="text-[12px] text-parchment/55 hover:text-parchment">
+              {now - A.boardAt >= 4 * 3600e3 ? L('换一批（免费）', 'New batch (free)') : L('换一批（20 赏金）', 'New batch (20)')}
+            </button>
+          </div>
+          {A.board.map((c: any) => (
+            <button key={c.id} onClick={() => { setPickCase(c); setTeam([]); }} className={`w-full text-left rounded-xl border px-4 py-3 transition-colors ${c.big ? 'border-[#e6c76e]/50 bg-[#e6c76e]/[0.07]' : 'border-white/10 bg-white/[0.03] hover:border-white/25'}`}>
+              <div className="flex justify-between gap-2"><span className="text-[14.5px] text-[#efe6d2]">{en ? c.titleEn : c.title}</span><span className="shrink-0 text-[12px] text-parchment/45">{mins(c.mins, en)}</span></div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[12px]">
+                {ATTRS.filter((a) => c.need[a]).map((a) => <span key={a} className="text-parchment/70">{ATTR_NAME[a][en ? 1 : 0]} <b className="text-[#efe6d2]">{c.need[a]}</b></span>)}
+                <span className="ml-auto text-[#e6c76e]">+{c.cash}</span><span className="text-parchment/50">{L('声望', 'rep')} +{c.rep}</span>
+              </div>
+              {c.tut && <div className="text-[11.5px] text-[#8fd3b8] mt-1">{L('新手委托：1 分钟就能办完，先派老周和小林试试', 'Starter case: done in 1 minute — send Walt and Ivy')}</div>}
+            </button>
+          ))}
+        </section>
+
+        {/* 侦探 */}
+        <section className="space-y-2">
+          <div className="flex items-center justify-between"><H>{L('侦探', 'Detectives')}</H><span className="text-[12px] text-parchment/45">{dets.length} / {A.cap}</span></div>
+          <div className="grid grid-cols-2 gap-2">
+            {dets.map((d) => <DetCard key={d.id} d={d} en={en} now={now} A={A} onClick={() => setDet(d)} />)}
+          </div>
+        </section>
+
+        {/* 招募指南 */}
+        <section className="space-y-2">
+          <H>{L('怎么招到新侦探', 'How to recruit')}</H>
+          <p className="text-[12.5px] text-parchment/55 leading-relaxed">{L(`你在谜夜玩完的每一局都会算数：第一次玩某种游戏就会招到一名从那局里走出来的侦探，之后每玩 ${RECRUIT_EVERY} 局再来一个；其余的局给他们加经验。要真正参与、打到结局才算，每种每天最多算 4 局。`, `Every game you finish on MystNight counts: your first game of a kind brings a detective straight out of that story, then one more every ${RECRUIT_EVERY} games; the rest give them XP. You have to really play to the end, up to 4 games of each kind a day.`)}</p>
+          {(['logic', 'insight', 'occult', 'action'] as const).map((s) => {
+            const S = SCHOOLS[s]; const k = tally[s] || 0; const nextIn = k === 0 ? 1 : RECRUIT_EVERY - (k % RECRUIT_EVERY);
+            return (
+              <a key={s} href={SCHOOL_LINK[s].href} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 hover:border-white/25">
+                <span className="w-2 h-8 rounded-full shrink-0" style={{ background: S.color }} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13.5px] text-[#efe6d2]">{en ? S.en : S.zh} <span className="text-parchment/45 text-[12px]">· {ATTR_NAME[primary(s)][en ? 1 : 0]}</span></span>
+                  <span className="block text-[12px] text-parchment/55">{en ? SCHOOL_LINK[s].en : SCHOOL_LINK[s].zh} · {L(`再玩 ${nextIn} 局招一名`, `${nextIn} more to recruit`)}</span>
+                </span>
+                <span className="text-parchment/40">›</span>
+              </a>
+            );
+          })}
+        </section>
+
+        {/* 设施 */}
+        <section className="space-y-2">
+          <H>{L('设施', 'Facilities')}</H>
+          {(Object.keys(FAC) as (keyof typeof FAC)[]).map((f) => {
+            const F = FAC[f]; const l = A.fac[f]; const cost = F.cost.at(l);
+            return (
+              <div key={f} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5">
+                <span className="min-w-0 flex-1"><span className="block text-[13.5px] text-[#efe6d2]">{en ? F.en : F.zh} <span className="text-parchment/45 text-[12px]">Lv{l}</span></span><span className="block text-[12px] text-parchment/55">{en ? F.den : F.dzh}</span></span>
+                {cost === undefined ? <span className="text-[12px] text-parchment/40">{L('已满级', 'Maxed')}</span> :
+                  <button disabled={busy || A.cash < cost} onClick={() => act({ act: 'build', fac: f }, L('升级好了', 'Upgraded'))} className="shrink-0 h-8 px-3 rounded-full text-[12.5px] border border-[#e6c76e]/40 text-[#e6c76e] disabled:opacity-35">{cost}</button>}
+              </div>
+            );
+          })}
+        </section>
+
+        {/* 最近报告 */}
+        {A.reports.length > 0 && (
+          <section className="space-y-1.5">
+            <H>{L('结案报告', 'Reports')}</H>
+            {A.reports.slice(0, 8).map((r: any) => <ReportRow key={r.id} r={r} en={en} byId={byId} />)}
+          </section>
+        )}
+      </div>
+
+      {/* 新侦探加入 */}
+      {freshDets.length > 0 && (
+        <Sheet onClose={() => setFresh([])}>
+          <div className="text-[11px] tracking-[.2em] text-[#e6c76e]">{L('新侦探加入', 'NEW DETECTIVE')}</div>
+          {freshDets.map((d: any) => <DetFull key={d.id} d={d} en={en} />)}
+          <button onClick={() => setFresh([])} className="w-full h-11 rounded-full text-[14px] text-ink font-semibold" style={{ background: GOLD }}>{L('欢迎', 'Welcome aboard')}</button>
+        </Sheet>
+      )}
+
+      {/* 离开期间的报告 */}
+      {!freshDets.length && unseen.length > 0 && (
+        <Sheet onClose={() => act({ act: 'seen' })}>
+          <div className="text-[11px] tracking-[.2em] text-[#e6c76e]">{L('你不在的时候', 'WHILE YOU WERE AWAY')}</div>
+          <div className="space-y-1.5 max-h-[50vh] overflow-y-auto">{unseen.map((r: any) => <ReportRow key={r.id} r={r} en={en} byId={byId} quote />)}</div>
+          <button onClick={() => act({ act: 'seen' })} className="w-full h-11 rounded-full text-[14px] text-ink font-semibold" style={{ background: GOLD }}>{L('知道了', 'Got it')}</button>
+        </Sheet>
+      )}
+
+      {/* 派案 */}
+      {pickCase && (
+        <Sheet onClose={() => setPickCase(null)}>
+          <div className="text-[15px] text-[#efe6d2] font-serif">{en ? pickCase.titleEn : pickCase.title}</div>
+          <div className="text-[12px] text-parchment/55">{mins(pickCase.mins, en)} · {L('赏金', 'Pay')} {pickCase.cash} · {L('声望', 'Rep')} +{pickCase.rep} · {L(`最多派 ${teamMax(pickCase)} 人`, `Up to ${teamMax(pickCase)} detectives`)}</div>
+          <div className="grid grid-cols-2 gap-2 max-h-[40vh] overflow-y-auto">
+            {dets.map((d) => {
+              const on = team.includes(d.id), off = !!d.busy || d.pending;
+              return (
+                <button key={d.id} disabled={off} onClick={() => setTeam(on ? team.filter((x) => x !== d.id) : [...team, d.id].slice(-teamMax(pickCase)))}
+                  className={`text-left rounded-xl border px-3 py-2 ${on ? 'border-[#e6c76e] bg-[#e6c76e]/10' : 'border-white/10'} disabled:opacity-35`}>
+                  <div className="text-[13px] text-[#efe6d2] truncate">{d.name} <span className="text-parchment/45">Lv{d.lv}</span></div>
+                  <div className="text-[11.5px] text-parchment/55">{ATTRS.filter((a) => pickCase.need[a]).map((a) => `${ATTR_NAME[a][en ? 1 : 0]} ${d.stats[a]}`).join(' · ')}</div>
+                  {off && <div className="text-[11px] text-parchment/40">{L('忙', 'Busy')}</div>}
+                </button>
+              );
+            })}
+          </div>
+          {(() => {
+            const ds = dets.filter((d) => team.includes(d.id));
+            const p = chance(pickCase, ds);
+            return (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-x-3 text-[12.5px]">
+                  {ATTRS.filter((a) => pickCase.need[a]).map((a) => { const have = ds.reduce((n, d) => n + d.stats[a], 0); return <span key={a} style={{ color: have >= pickCase.need[a] ? '#8fd3b8' : '#e8a87c' }}>{ATTR_NAME[a][en ? 1 : 0]} {have}/{pickCase.need[a]}</span>; })}
+                </div>
+                <button disabled={busy || !ds.length || !idle.length} onClick={async () => { if (await act({ act: 'dispatch', caseId: pickCase.id, team }, L('出发了', 'They’re on it'))) setPickCase(null); }}
+                  className="w-full h-11 rounded-full text-[14px] text-ink font-semibold disabled:opacity-40" style={{ background: GOLD }}>
+                  {ds.length ? L(`派出 · 成功率 ${Math.round((pickCase.tut ? 1 : p) * 100)}%`, `Send · ${Math.round((pickCase.tut ? 1 : p) * 100)}% odds`) : L('选侦探', 'Pick detectives')}
+                </button>
+                <div className="text-[11.5px] text-parchment/40">{L('失手只拿四分之一赏金；有时会陷入僵局，等你亲自出手。', 'A failure pays a quarter; sometimes a case goes cold until you step in.')}</div>
+              </div>
+            );
+          })()}
+        </Sheet>
+      )}
+
+      {/* 侦探详情 */}
+      {det && (() => { const d = byId(det.id) || det; return (
+        <Sheet onClose={() => setDet(null)}>
+          <DetFull d={d} en={en} />
+          <div className="text-[12px] text-parchment/55">{L('经验', 'XP')} {d.xp} / {d.need}{d.lv >= MAX_LV ? L('（满级）', ' (max)') : ''}</div>
+          <div className="flex gap-2">
+            <button disabled={busy || A.cash < TRAIN_COST || d.lv >= MAX_LV || d.pending} onClick={() => act({ act: 'train', id: d.id })} className="flex-1 h-10 rounded-full text-[13px] border border-[#e6c76e]/40 text-[#e6c76e] disabled:opacity-35">{L(`训练（${TRAIN_COST} 赏金）`, `Train (${TRAIN_COST})`)}</button>
+            {d.school !== 'rookie' && !d.focus && <button disabled={busy} onClick={() => act({ act: 'focus', id: d.id }, L('以后这类局的经验都给 TA', 'Future XP of this kind goes here'))} className="flex-1 h-10 rounded-full text-[13px] border border-white/15 text-parchment/80">{L('设为主培养', 'Make focus')}</button>}
+          </div>
+          {d.focus && d.school !== 'rookie' && <div className="text-[11.5px] text-parchment/45">{L(`主培养：之后玩${SCHOOLS[d.school as School].from[0]}的经验都给 TA`, `Focus: XP from ${SCHOOLS[d.school as School].from[1]} goes here`)}</div>}
+        </Sheet>
+      ); })()}
+
+      {toast && <div className="fixed left-1/2 -translate-x-1/2 bottom-8 z-[60] px-4 py-2 rounded-full bg-[#1a1b20] border border-white/10 text-[13px] text-parchment/90">{toast}</div>}
+    </main>
+  );
+}
+
+function primary(s: Exclude<School, 'rookie'>): Attr { return ({ logic: 'logic', insight: 'insight', occult: 'nerve', action: 'might' } as const)[s]; }
+function H({ children }: { children: React.ReactNode }) { return <h2 className="text-[12px] tracking-[.22em] text-parchment/45">{children}</h2>; }
+
+function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center" onClick={onClose}>
+      <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[#0f1013] border border-[#d8c7a8]/15 px-5 pt-5 space-y-3 max-h-[88svh] overflow-y-auto" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }} onClick={(e) => e.stopPropagation()}>{children}</div>
+    </div>
+  );
+}
+
+function DetCard({ d, en, now, A, onClick }: any) {
+  const S = SCHOOLS[d.school as School];
+  const c = d.busy ? A.active.find((x: any) => x.id === d.busy) : null;
+  return (
+    <button onClick={onClick} className="text-left rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 hover:border-white/25">
+      <div className="flex items-center gap-2">
+        <span className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[13px] font-semibold text-ink" style={{ background: S.color }}>{d.pending ? '…' : String(d.name).slice(0, 1)}</span>
+        <span className="min-w-0"><span className="block text-[13.5px] text-[#efe6d2] truncate">{d.pending ? (en ? 'Arriving…' : '正在赶来…') : d.name}</span><span className="block text-[11px] text-parchment/50">{en ? S.en : S.zh} · Lv{d.lv}{d.focus && d.school !== 'rookie' ? ' ★' : ''}</span></span>
+      </div>
+      <div className="grid grid-cols-4 gap-1 mt-2 text-center">
+        {ATTRS.map((a) => <span key={a} className="text-[10.5px] text-parchment/45">{ATTR_NAME[a][en ? 1 : 0].slice(0, en ? 3 : 2)}<b className="block text-[12.5px] text-[#efe6d2] font-medium">{d.stats[a]}</b></span>)}
+      </div>
+      <div className="h-1 rounded-full bg-white/10 mt-2 overflow-hidden"><div className="h-full" style={{ width: `${Math.min(100, (d.xp / d.need) * 100)}%`, background: S.color }} /></div>
+      <div className="text-[11px] mt-1" style={{ color: c ? '#e6c76e' : 'rgba(232,224,208,.4)' }}>{c ? `${en ? 'On a case' : '办案中'} · ${fmtLeft(c.end - now, en)}` : en ? 'Free' : '空闲'}</div>
+    </button>
+  );
+}
+
+function DetFull({ d, en }: { d: any; en: boolean }) {
+  const S = SCHOOLS[d.school as School];
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-3">
+        <span className="w-12 h-12 rounded-full shrink-0 flex items-center justify-center text-[18px] font-semibold text-ink" style={{ background: S.color }}>{String(d.name).slice(0, 1)}</span>
+        <div className="min-w-0"><div className="font-serif text-[18px] text-[#f3ead6]">{d.name}</div><div className="text-[12px] text-parchment/55">{en ? S.en : S.zh} · Lv{d.lv}</div></div>
+      </div>
+      {d.origin?.title && <div className="text-[12px] text-[#e6c76e]/85">{en ? 'From: ' : '来历：'}{en ? S.from[1] : S.from[0]}《{d.origin.title}》</div>}
+      {d.bio && <p className="text-[13px] text-parchment/80 leading-relaxed">{d.bio}</p>}
+      {d.quirk && <p className="text-[12.5px] text-parchment/55">{en ? 'Quirk: ' : '怪癖：'}{d.quirk}</p>}
+      {d.line && <p className="text-[13px] text-parchment/75 italic">「{d.line}」</p>}
+      <div className="grid grid-cols-4 gap-2 text-center pt-1">
+        {ATTRS.map((a) => <div key={a} className="rounded-lg bg-white/[0.04] py-1.5"><div className="text-[11px] text-parchment/50">{ATTR_NAME[a][en ? 1 : 0]}</div><div className="text-[15px] text-[#efe6d2]">{d.stats?.[a]}</div></div>)}
+      </div>
+    </div>
+  );
+}
+
+function ReportRow({ r, en, byId, quote }: any) {
+  const k = OK[r.ok] || OK.ok;
+  const lead = byId((r.team || [])[0]);
+  return (
+    <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2">
+      <div className="flex justify-between gap-2 text-[13px]"><span className="truncate text-[#efe6d2]">{en ? r.titleEn : r.title}</span><span className="shrink-0" style={{ color: k[2] }}>{en ? k[1] : k[0]}</span></div>
+      <div className="text-[11.5px] text-parchment/50 mt-0.5">{r.cash ? `+${r.cash} ` : ''}{r.rep ? `${en ? 'rep' : '声望'} +${r.rep} ` : ''}{r.xp ? `${en ? 'XP' : '经验'} +${r.xp}` : ''}{r.ok === 'stuck' ? (en ? 'Waiting for you to step in' : '等你亲自出手') : ''}</div>
+      {quote && lead?.line && <div className="text-[12px] text-parchment/60 italic mt-1">{lead.name}：「{lead.line}」</div>}
+    </div>
+  );
+}

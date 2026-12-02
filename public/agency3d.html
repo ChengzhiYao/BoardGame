@@ -399,6 +399,22 @@
   const key = new T.DirectionalLight(0xffd6a0, 0.95); key.position.set(1.2, 2.2, 2); ps.add(key);
   const rim = new T.DirectionalLight(0x7f9fd8, 0.6); rim.position.set(-2, 2, -1.5); ps.add(rim);
   const pc = new T.PerspectiveCamera(30, 1, 0.1, 10);
+  // 商城缩略图：每件家具单独渲一张小图
+  const ANG = { lamp: [0.6, 0.35, 0.9, 0.18], desk: [0.5, 0.25, 0.7, 0.12], chair: [1.6, 1.2, 2.2, 0.5], sofa: [2.2, 1.5, 3.0, 0.5], rug: [0.5, 3.4, 2.2, 0], wall1: [0.3, 0.1, 1.5, 0], wall2: [0.3, 0.05, 1.2, 0], plant: [1.2, 1.0, 1.8, 0.5], curio: [2.0, 1.4, 3.0, 0.8], trophy: [0.25, 0.25, 0.6, 0.12] };
+  function thumbs(list) {
+    const out = {}; pr.setSize(120, 120); pc.aspect = 1; pc.updateProjectionMatrix();
+    for (const it of list) {
+      let o;
+      if (it.slot === 'curtain') { o = new T.Group(); for (const sx of [-1, 1]) o.add(mesh(new T.BoxGeometry(0.35, 1.4, 0.05), it.shape === 'lace' ? new T.MeshStandardMaterial({ color: 0xf0ead8, transparent: true, opacity: 0.8 }) : mat(it.color), sx * 0.45, 0.7, 0)); o.add(mesh(new T.CylinderGeometry(0.02, 0.02, 1.3, 6), mat(0xb89a5a), 0, 1.45, 0).rotateZ(Math.PI / 2)); }
+      else if (it.slot === 'trophy') o = trophyMesh(it.shape, it.color, it.r || 0);
+      else o = decorMesh(it.slot, it.shape, it.color);
+      const a = ANG[it.slot] || [1.2, 1, 2, 0.5]; ps.add(o);
+      const box = new T.Box3().setFromObject(o); const c = box.getCenter(new T.Vector3()); const sz = box.getSize(new T.Vector3()).length();
+      pc.position.set(c.x + sz * 0.95, c.y + sz * 0.6, c.z + sz * 1.6); pc.lookAt(c);
+      pr.render(ps, pc); out[it.id] = pr.domElement.toDataURL('image/png'); ps.remove(o);
+    }
+    return out;
+  }
   function shots(dets) {
     const face = {}, fig = {};
     for (const d of dets) {
@@ -460,6 +476,7 @@
     const m = e.data || {}; if (e.origin !== location.origin) return;
     if (m.type === 'room' && !PET) buildRoom(m.level || 1, m.fac || {}, m.plaque || null, m.decor || {}, m.trophies || []);
     if (m.type === 'pause') paused = !!m.on;
+    if (m.type === 'thumbs' && Array.isArray(m.list)) { try { parent.postMessage({ type: 'thumbs', map: thumbs(m.list) }, location.origin); } catch (err) { } }
     if (m.type === 'drag') { drag.on = !!m.on; drag.vx = Number(m.vx) || 0; }
     if (m.type === 'land') { drag.squash = Math.min(1, (Number(m.v) || 0) / 1400); }
     if (m.type === 'hop') { const p = people.find((x) => x.userData.id === m.id) || (PET ? people[0] : null); if (p) p.userData.hop = 0.25; }

@@ -47,6 +47,13 @@ export default function AgencyClient() {
   const [shop, setShop] = useState<null | 'shop' | 'bag'>(null);
   const [shopTab, setShopTab] = useState<string>('lamp');
   const [gearPick, setGearPick] = useState<GearSlot | null>(null);
+  const [thumb, setThumb] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!shop || !frame.current?.contentWindow) return;
+    const list = shop === 'shop' ? DECOR.filter((x) => x.slot === shopTab && !thumb[x.id]).map((x) => ({ id: x.id, slot: x.slot, shape: x.shape, color: x.color }))
+      : (A?.inv || []).filter((x: any) => trophyDef(x.def) && !thumb[x.uid]).map((x: any) => { const t = trophyDef(x.def)!; return { id: x.uid, slot: 'trophy', shape: t.shape, color: t.color, r: x.r || 0 }; });
+    if (list.length) frame.current.contentWindow.postMessage({ type: 'thumbs', list }, location.origin);
+  }, [shop, shopTab]); // eslint-disable-line
   const frame = useRef<HTMLIFrameElement | null>(null);
   const L = (zh: string, e: string) => (en ? e : zh);
   // 3D 事务所：把侦探名单发给 iframe，它画场景并回传每个侦探的 3D 头像
@@ -58,7 +65,7 @@ export default function AgencyClient() {
   const post = useCallback(() => { if (!A || !frame.current?.contentWindow) return; frame.current.contentWindow.postMessage({ type: 'room', level: A.level, fac: A.fac, decor: decorOut(), trophies: trophiesOut(), plaque: A.plaque ? (en ? TITLES[A.plaque - 1].en : TITLES[A.plaque - 1].zh) : null }, location.origin); frame.current.contentWindow.postMessage({ type: 'dets', dets: A.dets.map((d: any) => ({ id: d.id, school: d.school, busy: !!d.busy, pending: !!d.pending, look: d.look, gear: gearOf(d) })) }, location.origin); }, [detKey, A?.level, A?.fac?.archive, A?.fac?.office, A?.fac?.gym]); // eslint-disable-line
   useEffect(() => { post(); }, [post]);
   useEffect(() => {
-    const on = (e: MessageEvent) => { if (e.origin !== location.origin) return; if (e.data?.type === 'ready') post(); if (e.data?.type === 'poke') { const d = A?.dets.find((x: any) => x.id === e.data.id); if (d) blip(d.voice); } if (e.data?.type === 'portraits') { setPt((p) => ({ ...p, ...e.data.map })); if (e.data.figs) setFig((p) => ({ ...p, ...e.data.figs })); } };
+    const on = (e: MessageEvent) => { if (e.origin !== location.origin) return; if (e.data?.type === 'ready') post(); if (e.data?.type === 'poke') { const d = A?.dets.find((x: any) => x.id === e.data.id); if (d) blip(d.voice); } if (e.data?.type === 'thumbs') setThumb((p) => ({ ...p, ...e.data.map })); if (e.data?.type === 'portraits') { setPt((p) => ({ ...p, ...e.data.map })); if (e.data.figs) setFig((p) => ({ ...p, ...e.data.figs })); } };
     addEventListener('message', on); return () => removeEventListener('message', on);
   }, [post]);
 
@@ -407,7 +414,8 @@ export default function AgencyClient() {
             <div className="grid grid-cols-2 gap-1.5 max-h-[50svh] overflow-y-auto">
               {DECOR.filter((x) => x.slot === shopTab).map((x) => { const own = inv.find((i) => i.def === x.id); const placed = own && A.decor?.[x.slot] === own.uid; return (
                 <div key={x.id} className="rounded-lg border border-white/10 px-2.5 py-2 flex flex-col gap-1">
-                  <div className="flex items-center gap-2"><span className="w-5 h-5 rounded-md shrink-0 border border-white/20" style={{ background: '#' + x.color.toString(16).padStart(6, '0') }} /><span className="text-[12.5px] text-[#efe6d2] leading-tight">{en ? x.en : x.zh}</span></div>
+                  <div className="h-[84px] -mx-1 rounded-md flex items-center justify-center" style={{ background: 'radial-gradient(70% 70% at 50% 60%, rgba(201,169,110,.12), transparent 70%)' }}>{thumb[x.id] ? <img src={thumb[x.id]} alt="" className="h-[84px] w-auto" /> : <span className="w-8 h-8 rounded-md border border-white/20" style={{ background: '#' + x.color.toString(16).padStart(6, '0') }} />}</div>
+                  <div className="text-[12.5px] text-[#efe6d2] leading-tight">{en ? x.en : x.zh}</div>
                   <div className="text-[11px] text-parchment/45">{[L('普通', 'Basic'), L('精致', 'Fine'), L('奢华', 'Luxury')][x.tier]}</div>
                   {placed ? <span className="text-[12px] text-[#8fd3b8]">{L('已摆放', 'In place')}</span> : own ? <button disabled={busy} onClick={() => act({ act: 'place', uid: own.uid }, L('摆好了', 'Placed'))} className="self-start h-7 px-3 rounded-full text-[12px] border border-white/20 text-parchment/85">{L('摆上', 'Place')}</button>
                     : <button disabled={busy || A.cash < x.price} onClick={() => act({ act: 'buy', def: x.id }, L('买好了，已经摆进屋里', 'Bought and placed'))} className="self-start h-7 px-3 inline-flex items-center gap-1 rounded-full text-[12px] border border-[#e6c76e]/45 text-[#e6c76e] disabled:opacity-35"><Icon n="coin" size={12} />{x.price}</button>}
@@ -418,7 +426,7 @@ export default function AgencyClient() {
             <div className="space-y-3 max-h-[60svh] overflow-y-auto">
               <div className="space-y-1">
                 <div className="text-[11.5px] tracking-[.18em] text-parchment/45">{L('战利品 · 陈列柜最多放 3 件', 'TROPHIES · up to 3 in the cabinet')}</div>
-                {inv.filter((x) => trophyDef(x.def)).map((x) => { const t = trophyDef(x.def)!; const on = (A.trophies || []).includes(x.uid); return <div key={x.uid} className="flex items-center gap-2 text-[12.5px]"><span style={{ color: RARITY[x.r || 0].color }}>{en ? t.en : t.zh}</span><span className="text-[11px] text-parchment/40">{RARITY[x.r || 0][en ? 'en' : 'zh']}</span><button onClick={() => act({ act: on ? 'unplace' : 'place', uid: x.uid })} className="ml-auto h-7 px-3 rounded-full text-[12px] border border-white/15 text-parchment/75">{on ? L('收起', 'Remove') : L('放进陈列柜', 'Display')}</button></div>; })}
+                {inv.filter((x) => trophyDef(x.def)).map((x) => { const t = trophyDef(x.def)!; const on = (A.trophies || []).includes(x.uid); return <div key={x.uid} className="flex items-center gap-2 text-[12.5px]">{thumb[x.uid] && <img src={thumb[x.uid]} alt="" className="w-10 h-10" />}<span style={{ color: RARITY[x.r || 0].color }}>{en ? t.en : t.zh}</span><span className="text-[11px] text-parchment/40">{RARITY[x.r || 0][en ? 'en' : 'zh']}</span><button onClick={() => act({ act: on ? 'unplace' : 'place', uid: x.uid })} className="ml-auto h-7 px-3 rounded-full text-[12px] border border-white/15 text-parchment/75">{on ? L('收起', 'Remove') : L('放进陈列柜', 'Display')}</button></div>; })}
                 {!inv.some((x) => trophyDef(x.def)) && <div className="text-[12px] text-parchment/45">{L('还没有。玩完一局海龟汤、剧本杀、跑团或血染钟楼，有机会掉落这个玩法的战利品。', 'None yet. Finishing a soup, murder mystery, CoC or Bloodbound game can drop a trophy from that game.')}</div>}
               </div>
               <div className="space-y-1">

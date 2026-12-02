@@ -22,6 +22,14 @@ export async function POST(req: Request) {
   const ref = refHost(String(body.ref || ''));
   let vid = cookies().get('vid')?.value;
   if (!vid) { vid = Math.random().toString(36).slice(2) + Date.now().toString(36); res.cookies.set('vid', vid, { maxAge: 31536000, path: '/', sameSite: 'lax' }); }
-  try { const admin = createAdminClient(); await admin.from('page_views').insert({ path, ref, vid }); } catch {}
+  try { const admin = createAdminClient(); await admin.from('page_views').insert({ path, ref, vid });
+    // 设备(手机/平板/电脑 + 系统):每个访客记一次,存 app_kv dev:<vid>(page_views 表没有这一列,先不动表结构)
+    if (!cookies().get('dv')?.value) {
+      const d = /iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(ua) ? 't' : /Mobi|iPhone|iPod|Android.*Mobile|Windows Phone/i.test(ua) ? 'm' : 'd';
+      const os = /iPhone|iPad|iPod/i.test(ua) ? 'ios' : /Android/i.test(ua) ? 'android' : /Mac OS X/i.test(ua) ? 'mac' : /Windows/i.test(ua) ? 'windows' : /Linux|CrOS/i.test(ua) ? 'linux' : 'other';
+      const wx = /MicroMessenger/i.test(ua) ? 1 : 0;
+      await admin.from('app_kv').upsert({ key: `dev:${vid}`, value: { d, os, wx, at: Date.now() } }, { onConflict: 'key' });
+      res.cookies.set('dv', d, { maxAge: 31536000, path: '/', sameSite: 'lax' });
+    } } catch {}
   return res;
 }

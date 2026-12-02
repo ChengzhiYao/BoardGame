@@ -44,7 +44,11 @@ export async function GET() {
   }
   const topPages = Object.entries(pageCount).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([path, n]) => ({ path, n }));
   const topRefs = Object.entries(refCount).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([ref, n]) => ({ ref, n }));
-  const traffic = { pvToday, uvToday: vidToday.size, pv7d: pvRows.length, uv7d: vid7.size, organic7d: organic7, topPages, topRefs };
+  // 访客用什么设备(12/2 起才开始记,只算记到了的访客)
+  const devices: Record<string, number> = {}; const oses: Record<string, number> = {}; let devKnown = 0;
+  try { const ids = Array.from(vid7); for (let i = 0; i < ids.length; i += 200) { const { data: kv } = await admin.from('app_kv').select('value').in('key', ids.slice(i, i + 200).map((v) => `dev:${v}`));
+      for (const r of kv || []) { const v: any = r.value || {}; devKnown++; devices[v.d === 'm' ? 'mobile' : v.d === 't' ? 'tablet' : 'desktop'] = (devices[v.d === 'm' ? 'mobile' : v.d === 't' ? 'tablet' : 'desktop'] || 0) + 1; oses[v.os || 'other'] = (oses[v.os || 'other'] || 0) + 1; } } } catch {}
+  const traffic = { pvToday, uvToday: vidToday.size, pv7d: pvRows.length, uv7d: vid7.size, organic7d: organic7, topPages, topRefs, devices, oses, devKnown };
 
 
   const { data: recent } = await admin.from('messages').select('room_id, sender_player_id, sender_type').gte('created_at', since10).limit(5000);

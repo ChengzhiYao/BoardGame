@@ -472,6 +472,7 @@
     let o = hit.object; while (o && !o.userData.id) o = o.parent;
     if (o) { o.userData.hop = 0.3; try { parent.postMessage({ type: 'poke', id: o.userData.id }, location.origin); } catch (err) { } }
   });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') try { parent.postMessage({ type: 'esc' }, location.origin); } catch (err) { } });
   addEventListener('message', (e) => {
     const m = e.data || {}; if (e.origin !== location.origin) return;
     if (m.type === 'room' && !PET) buildRoom(m.level || 1, m.fac || {}, m.plaque || null, m.decor || {}, m.trophies || []);

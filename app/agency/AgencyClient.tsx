@@ -450,10 +450,20 @@ export default function AgencyClient() {
 function primary(s: Exclude<School, 'rookie'>): Attr { return ({ logic: 'logic', insight: 'insight', occult: 'nerve', action: 'might' } as const)[s]; }
 function H({ children }: { children: React.ReactNode }) { return <h2 className="text-[12px] tracking-[.22em] text-parchment/45">{children}</h2>; }
 
+// 弹窗：点外面、按 Esc（焦点在 3D 画面里也行，由 iframe 转发）、点右上角的 × 都能关
 function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const msg = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === 'esc') onClose(); };
+    addEventListener('keydown', key); addEventListener('message', msg);
+    return () => { removeEventListener('keydown', key); removeEventListener('message', msg); };
+  }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[#0f1013] border border-[#d8c7a8]/15 px-5 pt-5 space-y-3 max-h-[88svh] overflow-y-auto" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }} onClick={(e) => e.stopPropagation()}>{children}</div>
+      <div className="relative w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[#0f1013] border border-[#d8c7a8]/15 px-5 pt-12 space-y-3 max-h-[88svh] overflow-y-auto" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }} onClick={(e) => e.stopPropagation()}>
+        <button onClick={onClose} aria-label="close" className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center text-parchment/60 hover:text-parchment bg-white/5 hover:bg-white/10"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        {children}
+      </div>
     </div>
   );
 }

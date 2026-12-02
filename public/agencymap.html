@@ -1,134 +1,207 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;height:100%;background:#0c0f14;overflow:hidden;color-scheme:normal;touch-action:none}canvas{display:block}</style>
+<style>html,body{margin:0;height:100%;background:#0b0f18;overflow:hidden;color-scheme:normal;touch-action:none}canvas{display:block}</style>
 </head><body>
 <script src="/three.min.js"></script>
+<script src="/three-bloom.js"></script>
 <script>
-// 悬案长廊 3D 地图：一条穿过雾港夜色小镇的长路，每关一块路石，每 10 关一座地标（Boss），每家侦探社一面写着名字的小旗。
-// 父页面 postMessage({type:'map', list:[{name,stage,me,npc}], season, en})。拖动 = 沿路前后看。
+// 悬案长廊 3D 地图：雾港夜色里的一条石板长路。两边是木筋墙的老房子（窗里亮着灯、烟囱冒烟）、路灯、树和栅栏，
+// 远处是港口的水面、码头和小船；每 10 关一座地标（钟楼、灯塔、剧院……），每家侦探社一面写着名字的旗子，你的那面有光柱。
+// 父页面 postMessage({type:'map', list:[{name,stage,me,npc}], en})。拖动 / 滚轮 = 沿路前后看。
 (function () {
   const T = THREE;
   function hash(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function rng(seed) { let a = hash(String(seed)); return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-  const mat = (c, o = {}) => new T.MeshStandardMaterial(Object.assign({ color: c, flatShading: true, roughness: 0.9 }, o));
+  const M = {}; const mat = (c, o) => { const k = c + JSON.stringify(o || {}); return M[k] || (M[k] = new T.MeshStandardMaterial(Object.assign({ color: c, flatShading: true, roughness: 0.88 }, o || {}))); };
+  const basic = (c, o) => new T.MeshBasicMaterial(Object.assign({ color: c }, o || {}));
   const W = () => innerWidth, H = () => innerHeight;
-  const renderer = new T.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(W(), H()); renderer.outputEncoding = T.sRGBEncoding;
+  const renderer = new T.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(innerWidth < 700 ? 1.5 : 2, devicePixelRatio || 1)); renderer.setSize(W(), H());
+  renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
   document.body.appendChild(renderer.domElement);
-  const scene = new T.Scene(); scene.background = new T.Color(0x0c0f14); scene.fog = new T.Fog(0x0c0f14, 16, 52);
-  const cam = new T.PerspectiveCamera(42, W() / H(), 0.1, 200);
-  scene.add(new T.HemisphereLight(0x7f93c0, 0x1a140e, 0.55));
-  const moon = new T.DirectionalLight(0x9fb4e0, 0.45); moon.position.set(-10, 20, 8); scene.add(moon);
-  const SP = 1.7; // 每关在路上的间距
-  const P = (n) => new T.Vector3(Math.sin(n / 9) * 5 + Math.sin(n / 23) * 3, 0, -n * SP); // 第 n 关的位置
-  let world = null, flags = [], lamps = [], N = 0, meStage = 1, camZ = 0, target = 0;
+  const scene = new T.Scene(); scene.fog = new T.FogExp2(0x0b1020, 0.032);
+  const cam = new T.PerspectiveCamera(40, W() / H(), 0.1, 400);
+  scene.add(new T.HemisphereLight(0x6a7cb0, 0x1a140e, 0.38));
+  const moonL = new T.DirectionalLight(0xa8bce8, 0.55); moonL.position.set(-20, 30, -30); scene.add(moonL);
+  let composer = null; try { composer = new T.EffectComposer(renderer); composer.addPass(new T.RenderPass(scene, cam)); composer.addPass(new T.UnrealBloomPass(new T.Vector2(W(), H()), 0.6, 0.5, 0.82)); } catch (e) { composer = null; }
+
+  // —— 天空：渐变穹顶 + 星星 + 月亮
+  const skyG = new T.SphereGeometry(180, 24, 12); const cols = []; const pa = skyG.attributes.position;
+  for (let i = 0; i < pa.count; i++) { const y = pa.getY(i) / 180; const c = new T.Color(0x05070f).lerp(new T.Color(0x1a1c34), Math.max(0, 1 - Math.abs(y) * 2.4)); cols.push(c.r, c.g, c.b); }
+  skyG.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
+  const sky = new T.Mesh(skyG, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false })); scene.add(sky);
+  const starG = new T.BufferGeometry(); const sp = []; const sr = rng('stars'); for (let i = 0; i < 900; i++) { const th = sr() * Math.PI * 2, ph = sr() * Math.PI * 0.42; sp.push(Math.cos(th) * Math.sin(ph) * 170, Math.cos(ph) * 170, Math.sin(th) * Math.sin(ph) * 170); }
+  starG.setAttribute('position', new T.Float32BufferAttribute(sp, 3)); const stars = new T.Points(starG, new T.PointsMaterial({ color: 0xdfe6ff, size: 0.7, fog: false, transparent: true, opacity: 0.85 })); scene.add(stars);
+  function glowTex(inner, outer) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, inner); gr.addColorStop(0.35, outer); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new T.CanvasTexture(cv); return t; }
+  const GLOW = glowTex('rgba(255,226,160,1)', 'rgba(255,190,100,.35)');
+  const moon = new T.Mesh(new T.CircleGeometry(7, 32), basic(0xf4ecd2, { fog: false })); const moonGlow = new T.Sprite(new T.SpriteMaterial({ map: glowTex('rgba(240,235,210,.9)', 'rgba(150,170,220,.25)'), fog: false, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); moonGlow.scale.set(60, 60, 1);
+  const moonG = new T.Group(); moonG.add(moon); moonG.add(moonGlow); scene.add(moonG);
+
+  const SP = 1.8;
+  const P = (n) => new T.Vector3(Math.sin(n / 9) * 5 + Math.sin(n / 23) * 3, 0, -n * SP);
+  let world = null, flags = [], lampPos = [], smoke = [], boats = [], flies = null, N = 0, meStage = 1, camZ = 0, target = 0, beam = null, water = [], anims = [];
+  const pool = []; for (let i = 0; i < 8; i++) { const l = new T.PointLight(0xffc878, 1.0, 6, 2); scene.add(l); pool.push(l); }
 
   function label(text, color, big) {
-    const cv = document.createElement('canvas'); const g = cv.getContext('2d'); const fs = big ? 44 : 34;
-    g.font = `600 ${fs}px "PingFang SC","Noto Sans SC",sans-serif`; const w = Math.min(560, g.measureText(text).width + 36);
-    cv.width = w; cv.height = fs + 26;
-    g.fillStyle = big ? 'rgba(40,30,10,.92)' : 'rgba(14,16,20,.85)'; const r = cv.height / 2; g.beginPath(); g.moveTo(r, 0); g.arcTo(w, 0, w, cv.height, r); g.arcTo(w, cv.height, 0, cv.height, r); g.arcTo(0, cv.height, 0, 0, r); g.arcTo(0, 0, w, 0, r); g.fill();
-    g.strokeStyle = color; g.lineWidth = big ? 4 : 2; g.stroke();
-    g.font = `600 ${fs}px "PingFang SC","Noto Sans SC",sans-serif`; g.fillStyle = big ? '#f5dc96' : '#e8e0d0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, cv.height / 2 + 2);
+    const cv = document.createElement('canvas'); const g = cv.getContext('2d'); const fs = big ? 46 : 34; const font = `600 ${fs}px "Songti SC","Noto Serif SC","PingFang SC",serif`;
+    g.font = font; const w = Math.min(620, g.measureText(text).width + 44); cv.width = w; cv.height = fs + 30;
+    const r = cv.height / 2; g.beginPath(); g.moveTo(r, 0); g.arcTo(w, 0, w, cv.height, r); g.arcTo(w, cv.height, 0, cv.height, r); g.arcTo(0, cv.height, 0, 0, r); g.arcTo(0, 0, w, 0, r); g.closePath();
+    const gr = g.createLinearGradient(0, 0, 0, cv.height); gr.addColorStop(0, big ? 'rgba(70,52,18,.95)' : 'rgba(26,28,36,.9)'); gr.addColorStop(1, big ? 'rgba(36,26,8,.95)' : 'rgba(12,13,18,.9)'); g.fillStyle = gr; g.fill();
+    g.strokeStyle = color; g.lineWidth = big ? 4 : 2.5; g.stroke();
+    g.font = font; g.fillStyle = big ? '#f8e2a0' : '#ece4d4'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, cv.height / 2 + 2);
     const tex = new T.CanvasTexture(cv); tex.encoding = T.sRGBEncoding; tex.anisotropy = 4;
-    const s = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); const k = big ? 0.0062 : 0.005; s.scale.set(cv.width * k, cv.height * k, 1); s.renderOrder = 10; return s;
+    const s = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, transparent: true, fog: false })); const k = big ? 0.0062 : 0.0048; s.scale.set(cv.width * k, cv.height * k, 1); s.renderOrder = 10; return s;
   }
+  function ribbon(pts, half, y, m) {
+    const pos = [], idx = [], uv = [];
+    for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; const d = b.clone().sub(a).normalize(); const nx = -d.z, nz = d.x; pos.push(pts[i].x + nx * half, y, pts[i].z + nz * half, pts[i].x - nx * half, y, pts[i].z - nz * half); uv.push(0, i * 0.5, 1, i * 0.5); if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const m2 = new T.Mesh(g, m); m2.receiveShadow = true; return m2;
+  }
+  function cobbleTex() { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const g = cv.getContext('2d'); g.fillStyle = '#2c2924'; g.fillRect(0, 0, 128, 128); const r = rng('cob'); for (let y = 0; y < 8; y++) for (let x = 0; x < 6; x++) { const ox = (y % 2) * 10; const c = 60 + Math.floor(r() * 30); g.fillStyle = `rgb(${c},${c - 4},${c - 10})`; g.beginPath(); g.ellipse(ox + x * 22 + 8, y * 16 + 8, 9, 6.5, 0, 0, Math.PI * 2); g.fill(); } const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
+
+  // —— 房子：木筋墙、坡屋顶、亮灯的窗、门、烟囱
+  const prism = new T.CylinderGeometry(0.72, 0.72, 1, 3); prism.rotateZ(Math.PI / 2); prism.rotateX(Math.PI / 6);
+  const WALL = [0x8a7c66, 0x76685a, 0x5e5246, 0x968872, 0x544a40, 0x6a5e52], ROOF = [0x3a2a28, 0x2a3038, 0x4a2a22, 0x30302c];
+  const LIT1 = basic(0xffe0a0), LIT2 = basic(0xffb860), DARKW = mat(0x1a1e28), WINDOW = new T.PlaneGeometry(0.2, 0.26);
+  function house(r) {
+    const g = new T.Group(); const w = 1.1 + r() * 0.9, d = 1.0 + r() * 0.6, h = 1.0 + r() * 1.5; const wall = mat(WALL[Math.floor(r() * WALL.length)]), beamM = mat(0x2a1e16), roofM = mat(ROOF[Math.floor(r() * ROOF.length)]);
+    const b = new T.Mesh(new T.BoxGeometry(w, h, d), wall); b.position.y = h / 2; g.add(b);
+    if (r() < 0.6) { for (const x of [-w / 2 + 0.04, 0, w / 2 - 0.04]) { const s = new T.Mesh(new T.BoxGeometry(0.06, h, 0.03), beamM); s.position.set(x, h / 2, d / 2 + 0.01); g.add(s); } const s2 = new T.Mesh(new T.BoxGeometry(w, 0.06, 0.03), beamM); s2.position.set(0, h * 0.55, d / 2 + 0.01); g.add(s2); }
+    const rf = new T.Mesh(prism, roofM); rf.scale.set(w * 1.15, 0.7 + r() * 0.4, d); rf.position.y = h + 0.25; g.add(rf);
+    const floors = Math.max(1, Math.round(h / 0.9)); const nx = Math.max(1, Math.round(w / 0.55));
+    for (let f = 0; f < floors; f++) for (let k = 0; k < nx; k++) { const y = 0.55 + f * 0.85; if (y > h - 0.15) continue; const lr = r(); const wn = new T.Mesh(WINDOW, lr < 0.2 ? LIT1 : lr < 0.55 ? LIT2 : DARKW); wn.position.set(-w / 2 + (k + 0.5) * (w / nx), y, d / 2 + 0.02); g.add(wn); }
+    const door = new T.Mesh(new T.PlaneGeometry(0.26, 0.48), mat(0x3a2418)); door.position.set(w * 0.28, 0.24, d / 2 + 0.02); g.add(door);
+    if (r() < 0.55) { const ch = new T.Mesh(new T.BoxGeometry(0.18, 0.6, 0.18), mat(0x5a4a44)); ch.position.set(-w * 0.3, h + 0.5, -d * 0.15); g.add(ch); g.userData.chimney = new T.Vector3(-w * 0.3, h + 0.85, -d * 0.15); }
+    if (r() < 0.25) { const sg = new T.Mesh(new T.BoxGeometry(0.4, 0.22, 0.03), mat(0x6a4a2a)); sg.position.set(w / 2 + 0.2, h * 0.6, d / 2 - 0.1); g.add(sg); const arm = new T.Mesh(new T.BoxGeometry(0.4, 0.03, 0.03), beamM); arm.position.set(w / 2 + 0.2, h * 0.6 + 0.16, d / 2 - 0.1); g.add(arm); }
+    return g;
+  }
+  function tree(r) {
+    const g = new T.Group(); const tk = new T.Mesh(new T.CylinderGeometry(0.06, 0.09, 0.6, 5), mat(0x3a2a1e)); tk.position.y = 0.3; g.add(tk);
+    if (r() < 0.5) { const c = [0x22402c, 0x2a4a32, 0x1e3a2a][Math.floor(r() * 3)]; for (let i = 0; i < 3; i++) { const cn = new T.Mesh(new T.ConeGeometry(0.55 - i * 0.13, 0.7, 7), mat(c)); cn.position.y = 0.75 + i * 0.38; g.add(cn); } }
+    else { const ball = new T.Mesh(new T.IcosahedronGeometry(0.55, 0), mat([0x2e4a2e, 0x3a4a28, 0x4a3a22][Math.floor(r() * 3)])); ball.position.y = 1.0; ball.scale.y = 1.1; g.add(ball); }
+    g.scale.setScalar(0.8 + r() * 0.7); return g;
+  }
+  function lamp() {
+    const g = new T.Group(); const pole = new T.Mesh(new T.CylinderGeometry(0.03, 0.05, 1.9, 6), mat(0x1a1a1e, { metalness: 0.5 })); pole.position.y = 0.95; g.add(pole);
+    const arm = new T.Mesh(new T.BoxGeometry(0.3, 0.03, 0.03), mat(0x1a1a1e)); arm.position.set(0.12, 1.85, 0); g.add(arm);
+    const lan = new T.Mesh(new T.CylinderGeometry(0.07, 0.1, 0.18, 6), basic(0xffd890)); lan.position.set(0.25, 1.75, 0); g.add(lan);
+    const cap = new T.Mesh(new T.ConeGeometry(0.12, 0.08, 6), mat(0x1a1a1e)); cap.position.set(0.25, 1.88, 0); g.add(cap);
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: GLOW, transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.4 })); halo.scale.set(0.8, 0.8, 1); halo.position.set(0.25, 1.75, 0); g.add(halo);
+    return g;
+  }
+  function boat(r) { const g = new T.Group(); const hull = new T.Mesh(new T.BoxGeometry(1.4, 0.3, 0.5), mat(0x4a3020)); hull.position.y = 0.1; g.add(hull); const bow = new T.Mesh(new T.ConeGeometry(0.25, 0.5, 4), mat(0x4a3020)); bow.rotation.z = -Math.PI / 2; bow.position.set(0.9, 0.1, 0); g.add(bow); const mast = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 1.6, 5), mat(0x2a1a10)); mast.position.y = 0.95; g.add(mast); if (r() < 0.6) { const sail = new T.Mesh(new T.PlaneGeometry(0.7, 1.0), new T.MeshStandardMaterial({ color: 0xd8ccb0, side: T.DoubleSide, flatShading: true })); sail.position.set(0.3, 1.0, 0); g.add(sail); } const lt = new T.Mesh(new T.SphereGeometry(0.05, 6, 4), basic(0xffd080)); lt.position.set(-0.6, 0.45, 0); g.add(lt); return g; }
 
   const LAND = ['tower', 'lighthouse', 'theater', 'church', 'mill', 'bank', 'manor', 'station'];
-  function landmark(kind, r) {
-    const g = new T.Group(); const stone = mat(0x5a5a62), dark = mat(0x2a2a30), red = mat(0x7a1e1e), warm = new T.MeshBasicMaterial({ color: 0xffd08a });
+  function landmark(kind) {
+    const g = new T.Group(); const stone = mat(0x6a6a72), dark = mat(0x2a2a30), red = mat(0x7a1e1e), warm = basic(0xffd08a);
     const win = (x, y, z, w = 0.18, h = 0.26) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), warm); m.position.set(x, y, z); g.add(m); };
-    if (kind === 'tower') { g.add(new T.Mesh(new T.BoxGeometry(1.2, 4.2, 1.2), stone)).position.y = 2.1; const roof = new T.Mesh(new T.ConeGeometry(1.0, 1.4, 4), red); roof.position.y = 4.9; roof.rotation.y = Math.PI / 4; g.add(roof); const face = new T.Mesh(new T.CircleGeometry(0.38, 20), new T.MeshBasicMaterial({ color: 0xf1e8cf })); face.position.set(0, 3.4, 0.61); g.add(face); }
-    else if (kind === 'lighthouse') { const c = new T.Mesh(new T.CylinderGeometry(0.5, 0.8, 4.5, 10), mat(0xd8d0c0)); c.position.y = 2.25; g.add(c); for (let i = 0; i < 3; i++) { const b = new T.Mesh(new T.CylinderGeometry(0.62 - i * 0.07, 0.66 - i * 0.07, 0.4, 10), red); b.position.y = 0.9 + i * 1.3; g.add(b); } const top = new T.Mesh(new T.SphereGeometry(0.45, 10, 8), new T.MeshBasicMaterial({ color: 0xfff0b0 })); top.position.y = 4.8; g.add(top); const l = new T.PointLight(0xffe0a0, 1.2, 10); l.position.y = 4.8; g.add(l); }
-    else if (kind === 'theater') { g.add(new T.Mesh(new T.BoxGeometry(3, 2, 1.8), mat(0x6a4a3a))).position.y = 1; const d = new T.Mesh(new T.SphereGeometry(0.9, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x3a6a5a, { metalness: 0.4 })); d.position.y = 2; g.add(d); for (let i = -1; i <= 1; i++) win(i * 0.8, 1.1, 0.91, 0.3, 0.6); }
-    else if (kind === 'church') { g.add(new T.Mesh(new T.BoxGeometry(1.8, 2, 2.6), stone)).position.y = 1; const roof = new T.Mesh(new T.ConeGeometry(1.5, 1.2, 4), dark); roof.position.y = 2.6; roof.rotation.y = Math.PI / 4; g.add(roof); const sp = new T.Mesh(new T.ConeGeometry(0.4, 2.2, 6), dark); sp.position.set(0, 3.4, 0.9); g.add(sp); win(0, 1.2, 1.31, 0.4, 0.8); }
-    else if (kind === 'mill') { g.add(new T.Mesh(new T.CylinderGeometry(0.7, 1, 2.8, 8), mat(0x7a5a3a))).position.y = 1.4; const hub = new T.Group(); hub.position.set(0, 2.6, 0.8); for (let i = 0; i < 4; i++) { const b = new T.Mesh(new T.BoxGeometry(0.25, 2.2, 0.05), mat(0xd0c0a0)); b.position.y = 1.1; const a = new T.Group(); a.rotation.z = i * Math.PI / 2; a.add(b); hub.add(a); } hub.userData.spin = true; g.add(hub); }
-    else if (kind === 'bank') { g.add(new T.Mesh(new T.BoxGeometry(2.6, 1.8, 1.6), mat(0x8a8478))).position.y = 0.9; for (let i = -2; i <= 2; i++) { const c = new T.Mesh(new T.CylinderGeometry(0.1, 0.1, 1.6, 8), mat(0xd8d0c0)); c.position.set(i * 0.5, 0.9, 0.85); g.add(c); } const p = new T.Mesh(new T.ConeGeometry(1.7, 0.6, 3), mat(0xd8d0c0)); p.rotation.set(0, 0, 0); p.position.y = 2.1; p.scale.z = 0.5; g.add(p); }
-    else if (kind === 'manor') { g.add(new T.Mesh(new T.BoxGeometry(3, 2.2, 1.6), mat(0x4a3a30))).position.y = 1.1; const roof = new T.Mesh(new T.CylinderGeometry(0.01, 1.2, 1, 4, 1), dark); roof.scale.set(1.5, 1, 0.7); roof.rotation.y = Math.PI / 4; roof.position.y = 2.7; g.add(roof); for (let i = -1; i <= 1; i++) for (let j = 0; j < 2; j++) win(i * 0.9, 0.7 + j * 0.9, 0.81); }
-    else { g.add(new T.Mesh(new T.BoxGeometry(3.2, 1.6, 1.4), mat(0x5a4a3a))).position.y = 0.8; const a = new T.Mesh(new T.CylinderGeometry(0.9, 0.9, 3.2, 12, 1, false, 0, Math.PI), mat(0x3a4a5a, { metalness: 0.3 })); a.rotation.z = Math.PI / 2; a.position.y = 1.6; g.add(a); win(0, 0.8, 0.71, 0.8, 0.5); }
-    // 红旗：这是 Boss 关
-    const pole = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 1.4, 5), dark); pole.position.set(1.4, 0.7, 0.6); g.add(pole);
-    const fl = new T.Mesh(new T.PlaneGeometry(0.6, 0.36), new T.MeshStandardMaterial({ color: 0xa02a2a, side: T.DoubleSide, emissive: 0x300808 })); fl.position.set(1.7, 1.2, 0.6); g.add(fl);
+    const plaza = new T.Mesh(new T.CircleGeometry(2.6, 24), mat(0x3a3630)); plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.015; g.add(plaza);
+    if (kind === 'tower') { const b = new T.Mesh(new T.BoxGeometry(1.3, 4.6, 1.3), stone); b.position.y = 2.3; g.add(b); for (let y = 1; y < 3.4; y += 1.1) win(0, y, 0.66, 0.2, 0.4); const roof = new T.Mesh(new T.ConeGeometry(1.1, 1.6, 4), red); roof.position.y = 5.4; roof.rotation.y = Math.PI / 4; g.add(roof); const face = new T.Mesh(new T.CircleGeometry(0.42, 24), basic(0xfff2d0)); face.position.set(0, 3.9, 0.66); g.add(face); const hand = new T.Mesh(new T.BoxGeometry(0.03, 0.3, 0.01), dark); hand.position.set(0, 3.9, 0.67); hand.geometry.translate(0, 0.13, 0); g.add(hand); anims.push((t) => { hand.rotation.z = -t * 0.3; }); }
+    else if (kind === 'lighthouse') { const c = new T.Mesh(new T.CylinderGeometry(0.5, 0.85, 4.8, 12), mat(0xb8b0a0)); c.position.y = 2.4; g.add(c); for (let i = 0; i < 3; i++) { const b = new T.Mesh(new T.CylinderGeometry(0.62 - i * 0.08 + 0.02, 0.68 - i * 0.08 + 0.02, 0.45, 12), red); b.position.y = 0.9 + i * 1.4; g.add(b); } const top = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 0.5, 10), basic(0xd8c890)); top.position.y = 5.05; g.add(top); const cap = new T.Mesh(new T.ConeGeometry(0.55, 0.5, 10), red); cap.position.y = 5.55; g.add(cap); const beamM = new T.Mesh(new T.ConeGeometry(1.4, 9, 16, 1, true), new T.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.045, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); beamM.rotation.z = Math.PI / 2; beamM.position.set(4.5, 0, 0); const pv = new T.Group(); pv.position.y = 5.05; pv.add(beamM); g.add(pv); anims.push((t) => { pv.rotation.y = t * 0.8; }); }
+    else if (kind === 'theater') { const b = new T.Mesh(new T.BoxGeometry(3.2, 2.2, 2), mat(0x7a5040)); b.position.y = 1.1; g.add(b); const d = new T.Mesh(new T.SphereGeometry(1.0, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x3a7a6a, { metalness: 0.5, roughness: 0.4 })); d.position.y = 2.2; g.add(d); for (let i = -1; i <= 1; i++) win(i * 0.9, 1.15, 1.01, 0.35, 0.7); const bulbs = []; for (let i = -2; i <= 2; i++) { const bulb = new T.Mesh(new T.SphereGeometry(0.05, 6, 4), basic(0xffe080)); bulb.position.set(i * 0.6, 2.05, 1.02); g.add(bulb); bulbs.push(bulb); } anims.push((t) => bulbs.forEach((bb, i) => { bb.visible = Math.floor(t * 3 + i) % 2 === 0; })); }
+    else if (kind === 'church') { const b = new T.Mesh(new T.BoxGeometry(2, 2.2, 3), stone); b.position.y = 1.1; g.add(b); const roof = new T.Mesh(prism, dark); roof.scale.set(2.2, 1.4, 2.6); roof.rotation.y = Math.PI / 2; roof.position.y = 2.5; g.add(roof); const t2 = new T.Mesh(new T.BoxGeometry(0.8, 3.4, 0.8), stone); t2.position.set(0, 1.7, 1.2); g.add(t2); const sp2 = new T.Mesh(new T.ConeGeometry(0.55, 2.2, 6), dark); sp2.position.set(0, 4.5, 1.2); g.add(sp2); const rose = new T.Mesh(new T.CircleGeometry(0.28, 12), basic(0xe08a5a)); rose.position.set(0, 2.4, 1.61); g.add(rose); }
+    else if (kind === 'mill') { const b = new T.Mesh(new T.CylinderGeometry(0.75, 1.05, 3, 10), mat(0x8a6a4a)); b.position.y = 1.5; g.add(b); const cap = new T.Mesh(new T.ConeGeometry(0.95, 0.9, 10), dark); cap.position.y = 3.45; g.add(cap); const hub = new T.Group(); hub.position.set(0, 2.8, 0.95); for (let i = 0; i < 4; i++) { const a = new T.Group(); a.rotation.z = i * Math.PI / 2; const bl = new T.Mesh(new T.BoxGeometry(0.32, 2.4, 0.04), mat(0xe0d0b0)); bl.position.y = 1.2; a.add(bl); hub.add(a); } g.add(hub); anims.push((t) => { hub.rotation.z = t * 0.5; }); win(0, 1.4, 1.0); }
+    else if (kind === 'bank') { const b = new T.Mesh(new T.BoxGeometry(3, 2, 1.8), mat(0x9a948a)); b.position.y = 1; g.add(b); for (let i = -2; i <= 2; i++) { const c = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 1.8, 10), mat(0xe8e0d0)); c.position.set(i * 0.6, 0.95, 0.98); g.add(c); } const p = new T.Mesh(prism, mat(0xe8e0d0)); p.scale.set(3.3, 0.7, 2); p.position.y = 2.25; g.add(p); }
+    else if (kind === 'manor') { const b = new T.Mesh(new T.BoxGeometry(3.4, 2.4, 1.8), mat(0x5a443a)); b.position.y = 1.2; g.add(b); const roof = new T.Mesh(prism, dark); roof.scale.set(3.6, 1.1, 2.2); roof.position.y = 2.75; g.add(roof); for (let i = -1; i <= 1; i++) for (let j = 0; j < 2; j++) win(i * 1.0, 0.75 + j * 1.0, 0.91, 0.26, 0.4); }
+    else { const b = new T.Mesh(new T.BoxGeometry(3.6, 1.8, 1.6), mat(0x6a5444)); b.position.y = 0.9; g.add(b); const a = new T.Mesh(new T.CylinderGeometry(1.0, 1.0, 3.6, 16, 1, false, 0, Math.PI), mat(0x3a5a6a, { metalness: 0.4 })); a.rotation.z = Math.PI / 2; a.position.y = 1.8; g.add(a); const clock = new T.Mesh(new T.CircleGeometry(0.3, 16), basic(0xfff2d0)); clock.position.set(0, 2.25, 0.82); g.add(clock); win(-0.9, 0.9, 0.81, 0.5, 0.6); win(0.9, 0.9, 0.81, 0.5, 0.6); }
+    for (const sx of [-1.8, 1.8]) { const pole = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 2.2, 6), mat(0x2a2420)); pole.position.set(sx, 1.1, 1.5); g.add(pole); const fl = new T.Mesh(new T.PlaneGeometry(0.7, 0.42), new T.MeshStandardMaterial({ color: 0xa02a2a, side: T.DoubleSide, emissive: 0x3a0808, flatShading: true })); fl.position.set(sx + 0.37, 1.95, 1.5); g.add(fl); const ph = Math.random() * 6; anims.push((t) => { fl.rotation.y = Math.sin(t * 2 + ph) * 0.3; }); }
     return g;
   }
 
   function build(list, en) {
-    if (world) scene.remove(world); world = new T.Group(); scene.add(world); flags = []; lamps = [];
+    if (world) scene.remove(world); world = new T.Group(); scene.add(world); flags = []; lampPos = []; smoke = []; boats = []; water = []; anims = [];
     const mine = list.find((x) => x.me); meStage = mine ? mine.stage : 1;
     N = Math.max(meStage + 30, ...list.map((x) => x.stage + 12), 60);
-    // 地面 + 两侧的水
-    const len = N * SP + 40;
-    const ground = new T.Mesh(new T.PlaneGeometry(40, len), mat(0x1e2420)); ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, -len / 2 + 20); world.add(ground);
-    for (const sx of [-1, 1]) { const w = new T.Mesh(new T.PlaneGeometry(30, len), new T.MeshStandardMaterial({ color: 0x0e1a2a, roughness: 0.25, metalness: 0.5 })); w.rotation.x = -Math.PI / 2; w.position.set(sx * 33, -0.05, -len / 2 + 20); world.add(w); }
-    // 路：沿着关卡点铺一条带子
-    const pts = []; for (let n = -6; n <= N + 6; n += 0.5) pts.push(P(n));
-    const pos = [], idx = []; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; const d = b.clone().sub(a).normalize(); const nx = -d.z, nz = d.x; pos.push(pts[i].x + nx * 0.85, 0.01, pts[i].z + nz * 0.85, pts[i].x - nx * 0.85, 0.01, pts[i].z - nz * 0.85); if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } }
-    const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); rg.setIndex(idx); rg.computeVertexNormals();
-    world.add(new T.Mesh(rg, new T.MeshStandardMaterial({ color: 0x3a342e, roughness: 1, side: T.DoubleSide })));
-    // 路石：走过的发蓝光
-    const stoneG = new T.CylinderGeometry(0.32, 0.36, 0.08, 8); const done = mat(0x6fa8dc, { emissive: 0x1a3a5a }), todo = mat(0x6a6258);
-    for (let n = 1; n <= N; n++) { if (n % 10 === 0) continue; const s = new T.Mesh(stoneG, n < meStage ? done : todo); s.position.copy(P(n)).y = 0.04; world.add(s); }
-    // Boss 地标 + 关卡号
-    for (let n = 10; n <= N; n += 10) {
-      const k = LAND[(n / 10 - 1) % LAND.length]; const lm = landmark(k, rng('lm' + n)); const p = P(n); const side = (n / 10) % 2 ? 1 : -1;
-      lm.position.set(p.x + side * 5.2, 0, p.z - 1.5); lm.rotation.y = side > 0 ? -0.5 : 0.5; world.add(lm);
-      const ring = new T.Mesh(new T.TorusGeometry(0.55, 0.06, 6, 20), new T.MeshBasicMaterial({ color: n < meStage ? 0x6fa8dc : 0xe8a87c })); ring.rotation.x = Math.PI / 2; ring.position.copy(p).y = 0.06; world.add(ring);
-      const lb = label((en ? 'Stage ' : '第 ') + n + (en ? '' : ' 关'), n < meStage ? '#6fa8dc' : '#e8a87c', false); lb.position.set(p.x, 0.9, p.z); lb.scale.multiplyScalar(0.7); world.add(lb);
+    const len = N * SP + 60, mid = -len / 2 + 25;
+    const ground = new T.Mesh(new T.PlaneGeometry(46, len), mat(0x1c2620)); ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, mid); world.add(ground);
+    for (const sx of [-1, 1]) { const w = new T.Mesh(new T.PlaneGeometry(80, len), new T.MeshStandardMaterial({ color: 0x0c1828, roughness: 0.15, metalness: 0.7 })); w.rotation.x = -Math.PI / 2; w.position.set(sx * 62, -0.12, mid); world.add(w); water.push(w); const shore = new T.Mesh(new T.BoxGeometry(1.2, 0.3, len), mat(0x3a3430)); shore.position.set(sx * 22.6, -0.05, mid); world.add(shore); }
+    const refl = new T.Mesh(new T.PlaneGeometry(4, len), new T.MeshBasicMaterial({ color: 0xd8e0ff, transparent: true, opacity: 0.1, blending: T.AdditiveBlending, depthWrite: false })); refl.rotation.x = -Math.PI / 2; refl.position.set(-34, -0.1, mid); world.add(refl);
+    const pts = []; for (let n = -10; n <= N + 10; n += 0.5) pts.push(P(n));
+    world.add(ribbon(pts, 1.12, 0.008, mat(0x5a5248, { side: T.DoubleSide })));
+    world.add(ribbon(pts, 1.0, 0.014, new T.MeshStandardMaterial({ map: cobbleTex(), color: 0x9a948a, roughness: 0.95, side: T.DoubleSide })));
+    const stoneG = new T.CylinderGeometry(0.34, 0.38, 0.07, 8); const done = mat(0x4a88c0, { emissive: 0x1a4a7a, emissiveIntensity: 0.7 }), todo = mat(0x6e665a);
+    for (let n = 1; n <= N; n++) {
+      if (n % 10 === 0) continue; const s = new T.Mesh(stoneG, n < meStage ? done : todo); s.position.copy(P(n)).y = 0.05; world.add(s);
+      if (n % 5 === 0) { const p = P(n); const post = new T.Mesh(new T.BoxGeometry(0.16, 0.5, 0.16), mat(0x7a7268)); post.position.set(p.x - 1.35, 0.25, p.z); world.add(post); const lb = label(String(n), '#7d8a9a', false); lb.scale.multiplyScalar(0.55); lb.position.set(p.x - 1.35, 0.75, p.z); world.add(lb); }
     }
-    // 两侧的小镇：房子、树、路灯
-    const r = rng('town'); const houseG = new T.BoxGeometry(1, 1, 1), roofG = new T.ConeGeometry(0.85, 0.7, 4), treeG = new T.ConeGeometry(0.45, 1.3, 6), trunkG = new T.CylinderGeometry(0.06, 0.08, 0.4, 5);
-    const houseMs = [mat(0x5a4a3e), mat(0x4a4a52), mat(0x6a5440), mat(0x3e4a44)], roofM = mat(0x2a2224), treeM = mat(0x24402e), trunkM = mat(0x3a2a1e), winM = new T.MeshBasicMaterial({ color: 0xffc878 });
-    for (let n = 0; n <= N; n += 1) {
+    for (let n = 10; n <= N; n += 10) {
+      const k = LAND[(n / 10 - 1) % LAND.length]; const lm = landmark(k); const p = P(n); const side = (n / 10) % 2 ? 1 : -1;
+      lm.position.set(p.x + side * 5.4, 0, p.z - 1.2); lm.rotation.y = side > 0 ? -0.55 : 0.55; world.add(lm);
+      const ring = new T.Mesh(new T.TorusGeometry(0.6, 0.07, 6, 28), basic(n < meStage ? 0x6fb4e8 : 0xe8905a)); ring.rotation.x = Math.PI / 2; ring.position.copy(p).y = 0.07; world.add(ring);
+      const lb = label((en ? 'Stage ' : '第 ') + n + (en ? '' : ' 关'), n < meStage ? '#6fb4e8' : '#e8905a', false); lb.scale.multiplyScalar(0.75); lb.position.set(p.x, 1.0, p.z); world.add(lb);
+    }
+    const r = rng('town');
+    for (let n = -4; n <= N + 4; n += 1.2) {
       const p = P(n);
       for (const side of [-1, 1]) {
-        if (n % 10 === 0) continue;
-        const roll = r(); const off = 2.8 + r() * 5;
-        if (roll < 0.45) { const h = 0.8 + r() * 1.4, w = 0.9 + r() * 0.7; const hs = new T.Mesh(houseG, houseMs[Math.floor(r() * 4)]); hs.scale.set(w, h, 0.9 + r() * 0.5); hs.position.set(p.x + side * off, h / 2, p.z + (r() - 0.5)); world.add(hs);
-          const rf = new T.Mesh(roofG, roofM); rf.scale.set(w * 0.9, 1, 1); rf.rotation.y = Math.PI / 4; rf.position.set(hs.position.x, h + 0.35, hs.position.z); world.add(rf);
-          if (r() < 0.7) { const wn = new T.Mesh(new T.PlaneGeometry(0.2, 0.26), winM); wn.position.set(hs.position.x - side * (w / 2 + 0.01), h * 0.6, hs.position.z); wn.rotation.y = -side * Math.PI / 2; world.add(wn); } }
-        else if (roll < 0.8) { const tr = new T.Mesh(treeG, treeM); const s = 0.7 + r() * 0.8; tr.scale.setScalar(s); tr.position.set(p.x + side * off, 0.65 * s + 0.3, p.z); world.add(tr); const tk = new T.Mesh(trunkG, trunkM); tk.position.set(tr.position.x, 0.2, p.z); world.add(tk); }
+        const nearBoss = Math.abs(((n % 10) + 10) % 10 - 10) < 2.5 || ((n % 10) + 10) % 10 < 2.5;
+        if (nearBoss && r() < 0.7) continue;
+        const roll = r(); const off = 2.6 + r() * 2.2;
+        if (roll < 0.55) { const h = house(r); h.position.set(p.x + side * (off + 0.6), 0, p.z + (r() - 0.5) * 0.6); h.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; world.add(h); if (h.userData.chimney) { const c = h.userData.chimney.clone().applyAxisAngle(new T.Vector3(0, 1, 0), h.rotation.y).add(h.position); smoke.push({ at: c, t: r() * 4 }); }
+          if (r() < 0.6) { const h2 = house(r); h2.position.set(p.x + side * (off + 3.2 + r() * 2), 0, p.z + (r() - 0.5)); h2.rotation.y = h.rotation.y; h2.scale.setScalar(1.1); world.add(h2); } }
+        else if (roll < 0.85) { const t = tree(r); t.position.set(p.x + side * (off + r() * 3), 0, p.z + (r() - 0.5)); world.add(t); }
+        if (r() < 0.25) { const fz = new T.Group(); for (let i = 0; i < 4; i++) { const pk = new T.Mesh(new T.BoxGeometry(0.05, 0.4, 0.05), mat(0x4a3a2a)); pk.position.set(0, 0.2, i * 0.3); fz.add(pk); } const rail = new T.Mesh(new T.BoxGeometry(0.03, 0.04, 1.0), mat(0x4a3a2a)); rail.position.set(0, 0.32, 0.45); fz.add(rail); fz.position.set(p.x + side * 1.6, 0, p.z - 0.4); world.add(fz); }
       }
-      if (n % 4 === 2) { const side = n % 8 === 2 ? 1 : -1; const lp = new T.Group(); lp.position.set(p.x + side * 1.3, 0, p.z); const pole = new T.Mesh(new T.CylinderGeometry(0.03, 0.04, 1.6, 5), mat(0x1a1a1e)); pole.position.y = 0.8; lp.add(pole); const bulb = new T.Mesh(new T.SphereGeometry(0.09, 8, 6), new T.MeshBasicMaterial({ color: 0xffd890 })); bulb.position.y = 1.62; lp.add(bulb); world.add(lp); lamps.push(lp); }
+      const step = Math.round(n * 10);
+      if (step % 36 === 0) { const side = Math.round(n / 3.6) % 2 ? 1 : -1; const lp = lamp(); lp.position.set(p.x + side * 1.45, 0, p.z); lp.rotation.y = side > 0 ? Math.PI : 0; world.add(lp); lampPos.push(new T.Vector3(p.x + side * 1.2, 1.75, p.z)); }
+      if (step % 84 === 0) { const side = Math.round(n / 8.4) % 2 ? 1 : -1; const pier = new T.Mesh(new T.BoxGeometry(5, 0.12, 0.9), mat(0x5a4030)); pier.position.set(side * 24.5, 0.05, p.z); world.add(pier); for (let i = 0; i < 4; i++) { const pl = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 0.8, 5), mat(0x3a2a1e)); pl.position.set(side * (22.6 + i * 1.3), -0.2, p.z + 0.45); world.add(pl); } const b = boat(r); b.position.set(side * (25.5 + r() * 2), -0.05, p.z + 1.4); b.rotation.y = r() * 0.6; world.add(b); boats.push({ o: b, ph: r() * 6 }); }
     }
-    // 侦探社小旗：同一关有好几家就错开一点
+    const smokeTex = glowTex('rgba(200,200,210,.5)', 'rgba(150,150,165,.18)');
+    for (const s of smoke) { s.sprites = []; for (let i = 0; i < 3; i++) { const spr = new T.Sprite(new T.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0.35 })); world.add(spr); s.sprites.push(spr); } }
+    const fg = new T.BufferGeometry(); const fp = []; const fr = rng('flies'); for (let i = 0; i < 220; i++) { const p = P(fr() * N); fp.push(p.x + (fr() - 0.5) * 14, 0.3 + fr() * 1.6, p.z + (fr() - 0.5) * 3); }
+    fg.setAttribute('position', new T.Float32BufferAttribute(fp, 3)); flies = new T.Points(fg, new T.PointsMaterial({ map: GLOW, color: 0xd8ff9a, size: 0.28, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); world.add(flies);
     const at = {}; for (const x of list) (at[x.stage] = at[x.stage] || []).push(x);
+    beam = null;
     for (const [st, xs] of Object.entries(at)) {
       xs.sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0));
       xs.slice(0, 4).forEach((x, i) => {
-        const p = P(Number(st)); const g = new T.Group(); const off = i === 0 ? 0 : (i % 2 ? -1 : 1) * (0.55 + Math.floor((i - 1) / 2) * 0.5);
-        g.position.set(p.x + off, 0, p.z + i * 0.15);
-        const col = x.me ? 0xe6c76e : x.npc ? 0x8a8478 : 0xd88f7f;
-        const pole = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, x.me ? 1.8 : 1.3, 5), mat(0x2a2420)); pole.position.y = x.me ? 0.9 : 0.65; g.add(pole);
-        const fl = new T.Mesh(new T.PlaneGeometry(x.me ? 0.6 : 0.42, x.me ? 0.38 : 0.28), new T.MeshStandardMaterial({ color: col, side: T.DoubleSide, emissive: x.me ? 0x4a3a10 : 0x101010 })); fl.position.set(x.me ? 0.31 : 0.22, x.me ? 1.6 : 1.15, 0); g.add(fl);
-        if (x.me) { const halo = new T.Mesh(new T.RingGeometry(0.5, 0.75, 24), new T.MeshBasicMaterial({ color: 0xe6c76e, transparent: true, opacity: 0.45, side: T.DoubleSide })); halo.rotation.x = -Math.PI / 2; halo.position.y = 0.03; g.add(halo); g.userData.halo = halo; const l = new T.PointLight(0xffd890, 1.1, 5); l.position.y = 1.6; g.add(l); }
-        const lb = label(xs.length > 4 && i === 3 ? `${x.name} +${xs.length - 4}` : x.name, x.me ? '#e6c76e' : x.npc ? '#8a8478' : '#d88f7f', !!x.me); lb.position.set(0, x.me ? 2.25 : 1.65 + (i % 2) * 0.35, 0); g.add(lb);
+        const p = P(Number(st)); const g = new T.Group(); const off = i === 0 ? 0 : (i % 2 ? -1 : 1) * (0.6 + Math.floor((i - 1) / 2) * 0.55);
+        g.position.set(p.x + off, 0, p.z + i * 0.18);
+        const col = x.me ? 0xe6c76e : x.npc ? 0x8a8478 : 0xd8705a; const big = !!x.me;
+        const pole = new T.Mesh(new T.CylinderGeometry(0.03, 0.035, big ? 2.1 : 1.5, 6), mat(0x2a2420, { metalness: 0.3 })); pole.position.y = big ? 1.05 : 0.75; g.add(pole);
+        const fin = new T.Mesh(new T.SphereGeometry(big ? 0.07 : 0.05, 8, 6), mat(0xd8b860, { metalness: 0.8, roughness: 0.3 })); fin.position.y = big ? 2.12 : 1.52; g.add(fin);
+        const fl = new T.Mesh(new T.PlaneGeometry(big ? 0.75 : 0.5, big ? 0.46 : 0.32, 8, 1), new T.MeshStandardMaterial({ color: col, side: T.DoubleSide, emissive: big ? 0x5a4410 : 0x140a08, flatShading: true })); fl.position.set(big ? 0.39 : 0.26, big ? 1.8 : 1.3, 0); g.add(fl); fl.userData.base = fl.geometry.attributes.position.array.slice();
+        const base = new T.Mesh(new T.CylinderGeometry(0.16, 0.2, 0.08, 8), mat(0x3a3630)); base.position.y = 0.04; g.add(base);
+        if (big) {
+          const halo = new T.Mesh(new T.RingGeometry(0.55, 0.85, 32), basic(0xe6c76e, { transparent: true, opacity: 0.5, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })); halo.rotation.x = -Math.PI / 2; halo.position.y = 0.06; g.add(halo); g.userData.halo = halo;
+          beam = new T.Mesh(new T.CylinderGeometry(0.35, 0.6, 14, 16, 1, true), new T.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.06, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); beam.position.y = 7; g.add(beam);
+          const l = new T.PointLight(0xffd890, 0.9, 5); l.position.y = 1.9; g.add(l);
+        }
+        const lb = label(xs.length > 4 && i === 3 ? `${x.name} +${xs.length - 4}` : x.name, x.me ? '#e6c76e' : x.npc ? '#9a9488' : '#d8705a', big); lb.position.set(0, big ? 2.6 : 1.95 + (i % 2) * 0.4, 0); g.add(lb);
         g.userData.flag = fl; g.userData.ph = Math.random() * 6; world.add(g); flags.push(g);
       });
     }
     target = camZ = P(meStage).z;
   }
 
-  // 拖动沿路前后看
   let dragging = false, lx = 0, ly = 0;
   addEventListener('pointerdown', (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });
   addEventListener('pointerup', () => { dragging = false; });
-  addEventListener('pointermove', (e) => { if (!dragging) return; const d = (e.clientY - ly) * 0.04 + (e.clientX - lx) * -0.03; lx = e.clientX; ly = e.clientY; target = Math.max(-N * SP, Math.min(4, target + d)); });
-  addEventListener('wheel', (e) => { target = Math.max(-N * SP, Math.min(4, target - e.deltaY * 0.01)); }, { passive: true });
+  addEventListener('pointermove', (e) => { if (!dragging) return; const d = (e.clientY - ly) * 0.05 + (e.clientX - lx) * -0.035; lx = e.clientX; ly = e.clientY; target = Math.max(-N * SP, Math.min(6, target + d)); });
+  addEventListener('wheel', (e) => { target = Math.max(-N * SP, Math.min(6, target - e.deltaY * 0.012)); }, { passive: true });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') try { parent.postMessage({ type: 'esc' }, location.origin); } catch (err) { } });
 
-  const clock = new T.Clock();
+  const clock = new T.Clock(); const vC = new T.Vector3();
   function frame() {
     requestAnimationFrame(frame); const t = clock.getElapsedTime();
-    camZ += (target - camZ) * 0.08;
-    const n = -camZ / SP; const back = P(n - 7); const ahead = P(n + 5);
-    cam.position.set(back.x * 0.6, 9.5, back.z + 2); cam.lookAt(ahead.x * 0.7, 0, ahead.z);
-    for (const f of flags) { f.userData.flag.rotation.y = Math.sin(t * 2.4 + f.userData.ph) * 0.35; if (f.userData.halo) f.userData.halo.scale.setScalar(1 + Math.sin(t * 2.5) * 0.12); }
-    if (world) world.traverse((o) => { if (o.userData.spin) o.rotation.z = t * 0.6; });
-    renderer.render(scene, cam);
+    camZ += (target - camZ) * 0.07;
+    const n = -camZ / SP; const back = P(n - 7.5), ahead = P(n + 6);
+    cam.position.set(back.x * 0.55 + Math.sin(t * 0.2) * 0.3, 8.6, back.z + 1.5); cam.lookAt(ahead.x * 0.7, 0.4, ahead.z);
+    sky.position.copy(cam.position); stars.position.copy(cam.position); moonG.position.set(cam.position.x - 45, cam.position.y + 34, cam.position.z - 120); moonG.lookAt(cam.position);
+    if (lampPos.length) { vC.set(ahead.x, 0, (ahead.z + back.z) / 2); const near = lampPos.slice().sort((a, b) => a.distanceToSquared(vC) - b.distanceToSquared(vC)); pool.forEach((l, i) => { const p = near[i]; if (p) { l.position.copy(p); l.intensity = 0.95 + Math.sin(t * 9 + i) * 0.04; } else l.intensity = 0; }); }
+    for (const f of flags) { const fl = f.userData.flag; const a = fl.geometry.attributes.position; const b = fl.userData.base; for (let i = 0; i < a.count; i++) { const x = b[i * 3]; a.setZ(i, Math.sin(t * 4 + x * 6 + f.userData.ph) * 0.06 * (x + 0.4)); } a.needsUpdate = true; if (f.userData.halo) f.userData.halo.scale.setScalar(1 + Math.sin(t * 2.5) * 0.12); }
+    if (beam) beam.material.opacity = 0.05 + Math.sin(t * 2) * 0.015;
+    for (const fn of anims) fn(t);
+    for (const s of smoke) s.sprites.forEach((spr, i) => { const k = ((t * 0.25 + s.t + i / 3) % 1); spr.position.set(s.at.x + Math.sin(k * 4) * 0.2, s.at.y + k * 1.6, s.at.z); spr.scale.setScalar(0.4 + k * 1.1); spr.material.opacity = 0.35 * (1 - k); });
+    for (const b of boats) { b.o.position.y = -0.05 + Math.sin(t * 1.2 + b.ph) * 0.05; b.o.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.05; }
+    if (flies) { flies.material.opacity = 0.6 + Math.sin(t * 3) * 0.3; flies.position.y = Math.sin(t * 0.7) * 0.15; }
+    if (composer) composer.render(); else renderer.render(scene, cam);
   }
   frame();
-  addEventListener('resize', () => { renderer.setSize(W(), H()); cam.aspect = W() / H(); cam.updateProjectionMatrix(); });
-  addEventListener('message', (e) => { if (e.origin !== location.origin) return; const m = e.data || {}; if (m.type === 'map') build(m.list || [], !!m.en); if (m.type === 'focus') target = P(meStage).z; });
+  addEventListener('resize', () => { renderer.setSize(W(), H()); cam.aspect = W() / H(); cam.updateProjectionMatrix(); if (composer) composer.setSize(W(), H()); });
+  addEventListener('message', (e) => { if (e.origin !== location.origin) return; const m = e.data || {}; if (m.type === 'map') build(m.list || [], !!m.en); });
   try { parent.postMessage({ type: 'ready' }, location.origin); } catch (e) { }
-  if (/demo=1/.test(location.search)) build([{ name: '我的侦探社', stage: 23, me: true }, { name: '苏格兰场雾港分局', stage: 41, npc: true }, { name: '黑猫侦探社', stage: 31, npc: true }, { name: '雨夜事务所', stage: 23 }, { name: '红磨坊事务所', stage: 18, npc: true }, { name: 'Moth & Co.', stage: 12 }], false);
+  if (/demo=1/.test(location.search)) build([{ name: '大明王朝（你）', stage: 23, me: true }, { name: '苏格兰场雾港分局', stage: 41, npc: true }, { name: '黑猫侦探社', stage: 31, npc: true }, { name: '雨夜事务所', stage: 23 }, { name: '红磨坊事务所', stage: 18, npc: true }, { name: 'Moth & Co.', stage: 12 }], false);
 })();
 </script>
 </body></html>

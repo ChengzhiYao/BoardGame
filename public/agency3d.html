@@ -125,16 +125,16 @@
     if (L.hat === 'cloche') { const c = mesh(new T.SphereGeometry(hw * 1.12, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.6), hatM, 0, top - 0.06, 0); head.add(c); head.add(mesh(new T.TorusGeometry(hw * 1.05, 0.018, 4, 14), mat(L.tie), 0, top - 0.02, 0).rotateX(Math.PI / 2)); }
     if (L.hat === 'beret') { const c = mesh(new T.SphereGeometry(1, 10, 6), hatM, -0.03, top + 0.02, 0); c.scale.set(hw * 1.15, 0.07, hw * 1.1); c.rotation.z = 0.2; head.add(c); }
     g.scale.setScalar(L.tall);
-    g.userData = { head, arms, body, phase: r() * 6.28 };
+    g.userData = { id: d.id, head, arms, body, phase: r() * 6.28, hop: 0 };
     return g;
   }
 
   // —— 场景
-  const PET = /pet=1/.test(location.search);
+  const PET = /pet=1/.test(location.search); const LITE = /lite=1/.test(location.search);
   const W = () => innerWidth, H = () => innerHeight;
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(W(), H());
-  renderer.outputEncoding = T.sRGBEncoding; renderer.shadowMap.enabled = !PET; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.setPixelRatio(LITE ? 1 : Math.min(2, devicePixelRatio || 1)); renderer.setSize(W(), H());
+  renderer.outputEncoding = T.sRGBEncoding; renderer.shadowMap.enabled = !PET && !LITE; renderer.shadowMap.type = T.PCFSoftShadowMap;
   document.body.appendChild(renderer.domElement);
   const scene = new T.Scene(); if (!PET) scene.fog = new T.Fog(0x0c0d10, 7, 16);
   const cam = new T.PerspectiveCamera(PET ? 28 : 38, W() / H(), 0.1, 50);
@@ -242,12 +242,15 @@
     for (let i = 0; i < ((fac && fac.office) || 0); i++) { const c = new T.Group(); c.position.set(-3.1, 0, -1.1 + i * 0.6); c.rotation.y = Math.PI / 2; add(c); c.add(mesh(new T.BoxGeometry(0.38, 0.06, 0.38), mat(0x3a2418), 0, 0.45, 0)); c.add(mesh(new T.BoxGeometry(0.38, 0.45, 0.05), mat(0x3a2418), 0, 0.7, -0.17)); for (const [x, z] of [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]]) c.add(mesh(new T.BoxGeometry(0.03, 0.45, 0.03), mat(0x2a1a10), x, 0.22, z)); }
   }
 
+  // 小宠物：绕「被拎住的头顶」转，拖动时像被拎着晃
+  const pivot = new T.Group(); pivot.position.y = 1.8; scene.add(pivot);
+  const drag = { on: false, vx: 0, th: 0, w: 0, squash: 0 };
   // —— 侦探站位
   const SPOTS = [[-0.55, -0.15, 0.15], [1.75, -0.45, -0.35], [-1.55, -0.6, 0.35], [0.55, 0.35, -0.05], [-2.4, 0.05, 0.55], [2.45, 0.2, -0.5], [-0.95, 0.75, 0.2], [1.5, 0.75, -0.25]];
   let people = [];
   function setDets(dets) {
-    people.forEach((p) => scene.remove(p)); people = [];
-    if (PET) { const d = dets[0]; if (!d) return; const c = makeChar(d); scene.add(c); people.push(c); return; }
+    people.forEach((p) => p.parent && p.parent.remove(p)); people = [];
+    if (PET) { const d = dets[0]; if (!d) return; const c = makeChar(d); c.position.y = -1.8; pivot.add(c); people.push(c); return; }
     dets.filter((d) => !d.busy && !d.pending).slice(0, SPOTS.length).forEach((d, i) => {
       const c = makeChar(d); const s = SPOTS[i]; c.position.set(s[0], 0, s[1]); c.rotation.y = s[2]; scene.add(c); people.push(c);
     });
@@ -279,33 +282,54 @@
 
   // —— 动画
   let mx = 0, my = 0; addEventListener('pointermove', (e) => { mx = e.clientX / W() - 0.5; my = e.clientY / H() - 0.5; });
-  const clock = new T.Clock(); let visible = true; document.addEventListener('visibilitychange', () => { visible = !document.hidden; });
+  const clock = new T.Clock(); let visible = true, paused = false; document.addEventListener('visibilitychange', () => { visible = !document.hidden; });
   function frame() {
-    requestAnimationFrame(frame); if (!visible) return;
+    requestAnimationFrame(frame); if (!visible || paused) return;
     const t = clock.getElapsedTime();
     if (PET) {
-      cam.position.set(0.5, 1.15, 4.4); cam.lookAt(0, 0.9, 0);
+      cam.position.set(0.4, 1.05, 5.4); cam.lookAt(0, 0.85, 0);
       const p = people[0];
-      if (p) { const u = p.userData; p.position.y = Math.abs(Math.sin(t * 2.2)) * 0.04; p.rotation.y = -0.25 + Math.sin(t * 0.6) * 0.35; u.head.rotation.z = Math.sin(t * 1.3) * 0.08;
-        const w = (t % 6) < 1.4; u.arms[1].rotation.z = w ? -2.4 + Math.sin(t * 12) * 0.35 : 0.08; u.arms[1].rotation.x = w ? 0 : -0.35; }
+      // 摆：拖着走时目标角度跟着横向速度（往反方向甩），松手后弹簧回正
+      const target = drag.on ? Math.max(-0.85, Math.min(0.85, -drag.vx * 0.0018)) : 0;
+      drag.w += ((target - drag.th) * 38 - drag.w * (drag.on ? 4 : 6)) * (1 / 60); drag.th += drag.w * (1 / 60);
+      pivot.rotation.z = drag.th;
+      drag.squash *= 0.86; if (p) p.userData.body.scale.set(1 + drag.squash * 0.25, 1 - drag.squash * 0.3, 1 + drag.squash * 0.25);
+      if (p) { const u = p.userData;
+        if (drag.on) { p.position.y = -1.8; p.rotation.y = Math.sin(t * 3) * 0.2; u.head.rotation.z = -drag.th * 0.4; u.arms[0].rotation.z = 2.3 + Math.sin(t * 16) * 0.4; u.arms[1].rotation.z = -2.3 - Math.sin(t * 16 + 1) * 0.4; u.arms[1].rotation.x = 0; }
+        else { p.position.y = -1.8 + Math.abs(Math.sin(t * 2.2)) * 0.04 + u.hop; u.hop *= 0.9; p.rotation.y = -0.25 + Math.sin(t * 0.6) * 0.35; u.head.rotation.z = Math.sin(t * 1.3) * 0.08;
+          const w = (t % 6) < 1.4; u.arms[0].rotation.z = -0.08; u.arms[1].rotation.z = w ? -2.4 + Math.sin(t * 12) * 0.35 : 0.08; u.arms[1].rotation.x = w ? 0 : -0.35; } }
     } else {
       cam.position.set(Math.sin(t * 0.07) * 0.3 + mx * 0.7, 2.3 - my * 0.35, 6.1); cam.lookAt(0, 1.15, -0.8);
       for (const f of flick) f.l.intensity = f.base + Math.sin(t * 13) * 0.03 * (1 + f.jit * 4) + (Math.random() < 0.004 + f.jit * 0.02 ? -f.base * 0.5 : 0);
       if (rain) { const a = rain.geometry.attributes.position, h = rain.userData.h / 2; for (let i = 0; i < RN; i++) { let y = a.getY(i * 2) - 0.03; if (y < -h) y += h * 2; a.setY(i * 2, y); a.setY(i * 2 + 1, y - 0.07); } a.needsUpdate = true; }
       if (fire) fire.scale.set(1 + Math.sin(t * 9) * 0.1, 1 + Math.sin(t * 7) * 0.2, 1);
-      for (const p of people) { const u = p.userData; u.body.position.y = Math.sin(t * 1.6 + u.phase) * 0.008; u.head.rotation.y = Math.sin(t * 0.4 + u.phase) * 0.35; u.head.rotation.x = Math.sin(t * 0.7 + u.phase) * 0.05; }
+      for (const p of people) { const u = p.userData; u.hop *= 0.88; p.position.y = u.hop; u.body.position.y = Math.sin(t * 1.6 + u.phase) * 0.008; u.head.rotation.y = Math.sin(t * 0.4 + u.phase) * 0.35; u.head.rotation.x = Math.sin(t * 0.7 + u.phase) * 0.05; }
     }
     renderer.render(scene, cam);
   }
   frame();
   addEventListener('resize', () => { renderer.setSize(W(), H()); cam.aspect = W() / H(); cam.updateProjectionMatrix(); });
 
+  // 点屋里的侦探：跳一下，告诉父页面让他叫一声
+  const ray = new T.Raycaster(); let downAt = null;
+  addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+  addEventListener('pointerup', (e) => {
+    if (PET || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+    ray.setFromCamera(new T.Vector2((e.clientX / W()) * 2 - 1, -(e.clientY / H()) * 2 + 1), cam);
+    const hit = ray.intersectObjects(people, true)[0]; if (!hit) return;
+    let o = hit.object; while (o && !o.userData.id) o = o.parent;
+    if (o) { o.userData.hop = 0.3; try { parent.postMessage({ type: 'poke', id: o.userData.id }, location.origin); } catch (err) { } }
+  });
   addEventListener('message', (e) => {
     const m = e.data || {}; if (e.origin !== location.origin) return;
     if (m.type === 'room' && !PET) buildRoom(m.level || 1, m.fac || {});
+    if (m.type === 'pause') paused = !!m.on;
+    if (m.type === 'drag') { drag.on = !!m.on; drag.vx = Number(m.vx) || 0; }
+    if (m.type === 'land') { drag.squash = Math.min(1, (Number(m.v) || 0) / 1400); }
+    if (m.type === 'hop') { const p = people.find((x) => x.userData.id === m.id) || (PET ? people[0] : null); if (p) p.userData.hop = 0.25; }
     if (m.type === 'dets' && Array.isArray(m.dets)) {
       setDets(m.dets);
-      if (!PET) try { const s = shots(m.dets); parent.postMessage({ type: 'portraits', map: s.face, figs: s.fig }, location.origin); } catch (err) { }
+      if (!PET && !LITE) try { const s = shots(m.dets); parent.postMessage({ type: 'portraits', map: s.face, figs: s.fig }, location.origin); } catch (err) { }
     }
   });
   try { parent.postMessage({ type: 'ready' }, location.origin); } catch (e) { }

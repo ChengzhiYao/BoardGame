@@ -5,6 +5,7 @@ import { getClientLang } from '@/lib/i18n';
 import Icon from '@/components/Icon';
 import { ATTRS, ATTR_NAME, SCHOOLS, SCHOOL_LINK, FAC, TRAIN_COST, REP_LV, RECRUIT_AT, MAX_LV, type Attr, type School } from '@/lib/agency/data';
 import { chance, teamMax } from '@/lib/agency/engine';
+import { blip, loadBlips } from '@/lib/agency/blip';
 
 const GOLD = '#c9a96e';
 const OK: Record<string, [string, string, string]> = {
@@ -41,7 +42,7 @@ export default function AgencyClient() {
   const post = useCallback(() => { if (!A || !frame.current?.contentWindow) return; frame.current.contentWindow.postMessage({ type: 'room', level: A.level, fac: A.fac }, location.origin); frame.current.contentWindow.postMessage({ type: 'dets', dets: A.dets.map((d: any) => ({ id: d.id, school: d.school, busy: !!d.busy, pending: !!d.pending, look: d.look })) }, location.origin); }, [detKey, A?.level, A?.fac?.archive, A?.fac?.office, A?.fac?.gym]); // eslint-disable-line
   useEffect(() => { post(); }, [post]);
   useEffect(() => {
-    const on = (e: MessageEvent) => { if (e.origin !== location.origin) return; if (e.data?.type === 'ready') post(); if (e.data?.type === 'portraits') { setPt((p) => ({ ...p, ...e.data.map })); if (e.data.figs) setFig((p) => ({ ...p, ...e.data.figs })); } };
+    const on = (e: MessageEvent) => { if (e.origin !== location.origin) return; if (e.data?.type === 'ready') post(); if (e.data?.type === 'poke') { const d = A?.dets.find((x: any) => x.id === e.data.id); if (d) blip(d.voice); } if (e.data?.type === 'portraits') { setPt((p) => ({ ...p, ...e.data.map })); if (e.data.figs) setFig((p) => ({ ...p, ...e.data.figs })); } };
     addEventListener('message', on); return () => removeEventListener('message', on);
   }, [post]);
 
@@ -53,7 +54,7 @@ export default function AgencyClient() {
       take(j); if (j.fresh?.length) setFresh(j.fresh);
     } catch { setErr('net'); }
   }, []);
-  useEffect(() => { let e = false; try { e = getClientLang() === 'en'; } catch {} setEn(e); load(e); }, [load]);
+  useEffect(() => { let e = false; try { e = getClientLang() === 'en'; } catch {} setEn(e); load(e); loadBlips(); }, [load]);
   useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
   const now = Date.now() + skew;
   // 有案子到点了：重新拉一次（服务端结算）
@@ -176,7 +177,7 @@ export default function AgencyClient() {
         <section className="space-y-2">
           <div className="flex items-center justify-between"><H>{L('侦探', 'Detectives')}</H><span className="text-[12px] text-parchment/45">{dets.length} / {A.cap}</span></div>
           <div className="grid grid-cols-2 gap-2">
-            {dets.map((d) => <DetCard key={d.id} d={d} en={en} now={now} A={A} pic={pt[d.id]} body={fig[d.id]} onClick={() => setDet(d)} />)}
+            {dets.map((d) => <DetCard key={d.id} d={d} en={en} now={now} A={A} pic={pt[d.id]} body={fig[d.id]} onClick={() => { setDet(d); blip(d.voice); frame.current?.contentWindow?.postMessage({ type: 'hop', id: d.id }, location.origin); }} />)}
           </div>
         </section>
 

@@ -82,3 +82,31 @@ export const STARTERS = (en: boolean) => [
 ];
 
 export type Look = { sex?: 'm' | 'f'; age?: 'young' | 'mid' | 'old'; hat?: string; glasses?: string; beard?: string; hair?: string; outfit?: string; style?: string };
+
+// —— 侦探的声音：Fish 真人声音池（Linger 挑过的，都不是动漫 / 明星声音）。每个侦探按性别、年龄固定分一个。
+export type VoiceAge = 'young' | 'mid' | 'old';
+export const VOICES: { id: string; sex: 'm' | 'f'; age: VoiceAge }[] = [
+  { id: '591cbde691fd40ebac212f16d05bf334', sex: 'm', age: 'old' }, // 资深导师
+  { id: 'c5f56a6cc2ec4fa8920cb4c5889a3fb7', sex: 'm', age: 'old' },
+  { id: '7366dec081304feb8a7c97b0be8c7ab3', sex: 'm', age: 'mid' }, // 冷淡男主
+  { id: '6b7a5c52b74f4857af47e650e50f9861', sex: 'm', age: 'mid' }, // 温柔男友
+  { id: '3778d9610ede45cda7976d2dc51ed369', sex: 'm', age: 'mid' },
+  { id: '7a02aebcd8f94d8283a02842ce4ddd33', sex: 'm', age: 'young' }, // 少年感
+  { id: '22dd5bf942eb4aab962cc45c2211cb38', sex: 'm', age: 'young' }, // 小群
+  { id: 'd346bcafdd4e4da986090b556f551542', sex: 'm', age: 'young' }, // 阳光少年
+  { id: 'e1774c82a5b84fc3906fa1cf8a1092a0', sex: 'm', age: 'young' }, // 冷峻少年
+  { id: '7f92f8afb8ec43bf81429cc1c9199cb1', sex: 'f', age: 'mid' }, // AD学姐
+  { id: '6d3b9742ddb841088cb9ff2dd43fa1a2', sex: 'f', age: 'mid' }, // 高冷御姐
+  { id: 'd07fa5f0fa974967bfc2c1256c8c2034', sex: 'f', age: 'old' }, // 配音清冷
+  { id: '60d377ebaae44829ad4425033b94fdea', sex: 'f', age: 'old' }, // 慵懒姐姐
+  { id: '3d6ab498555245338c55a6a268a44659', sex: 'f', age: 'mid' }, // 低沉台湾女生
+  { id: '23e171c3bbaa4642badf9c98ca31835c', sex: 'f', age: 'young' }, // 温柔少女
+  { id: '97b816cc8f924ea5b5e1b3327927f346', sex: 'f', age: 'young' }, // 活泼台湾女生
+  { id: '2c0b44c053ed40788650a9d9d90d1f20', sex: 'f', age: 'young' }, // 邻家开朗女生
+  { id: '74c6aba5cbf94a15bbdc547ffce5cb38', sex: 'f', age: 'mid' }, // 干脆利落女声
+  { id: '5a5f9f8cd244462493916d5652e7c913', sex: 'f', age: 'young' }, // 甜美女声
+  { id: '9a57d4b15e80433da1191abd881ed6ea', sex: 'f', age: 'young' }, // 清冷女声
+];
+// 每个声音预先录 6 段「不说人话」的语气音：点侦探时随机放一段
+export const BLIPS = ['嗯？', '{chuckling} 呵呵。', '{sighing} 唉……', '{clears throat} 咳，咳咳。', '哎！', '{humming} 嗯哼~'];
+export const blipPath = (voice: string, k: number) => `agency-voice/${voice}-${k}.mp3`;

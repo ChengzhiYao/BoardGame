@@ -1,12 +1,12 @@
 // 侦探社引擎：纯函数，不碰数据库。离线进度靠「打开时补算」：案子记开始/结束时间，打开时把到点的结算掉。
 // 随机数全部用案件 id 做种子，同一个案子不管什么时候结算结果都一样（刷新页面不能重抽）。
-import { ATTRS, Attr, School, SCHOOLS, MAX_LV, xpNeed, agencyLevel, FAC, Fac, TRAIN_COST, CREDIT_XP, DAILY_CAP, nextRecruitAt, type Look, PLACES, EVENTS, STARTERS } from './data';
+import { ATTRS, Attr, School, SCHOOLS, MAX_LV, xpNeed, agencyLevel, FAC, Fac, TRAIN_COST, CREDIT_XP, DAILY_CAP, nextRecruitAt, VOICES, type Look, PLACES, EVENTS, STARTERS } from './data';
 
 export type Det = {
   id: string; school: School; name: string; lv: number; xp: number;
   bio: string; quirk: string; line: string;
   origin?: { mode: string; room: string; title: string; at: string }; look?: Look;
-  busy?: string; focus?: boolean; pending?: boolean; born: number;
+  busy?: string; focus?: boolean; pending?: boolean; born: number; voice?: string;
 };
 export type Case = {
   id: string; t: number; theme: Attr; title: string; titleEn: string;
@@ -103,6 +103,7 @@ export function slots(A: Agency) { return FAC.archive.val(A.fac.archive); }
 export function rosterCap(A: Agency) { return FAC.office.val(A.fac.office); }
 
 export function fillBoard(A: Agency, now: number) {
+  A.dets.forEach(ensureLook);
   const L = agencyLevel(A.rep);
   const r = rng(`${A.createdAt}:${A.seq}`);
   if (!A.tut) { A.board.unshift(makeCase(A, r, 1, { tut: true })); A.tut = true; }
@@ -199,6 +200,20 @@ export function applyCredits(A: Agency, credits: Credit[], now: number, retro: b
   }
   A.credited = A.credited.slice(-1500);
   return born;
+}
+// 每个侦探都要有确定的性别 / 年龄（3D 外形和声音都按这个来），再按它分一个声音
+export function ensureLook(d: Det) {
+  if (d.pending) return;
+  const r = rng(d.id + ':who');
+  const look: Look = { ...(d.look || {}) };
+  if (look.sex !== 'm' && look.sex !== 'f') look.sex = r() < 0.5 ? 'm' : 'f';
+  if (!look.age) look.age = pick(r, ['young', 'mid', 'mid', 'old'] as const);
+  d.look = look;
+  if (!d.voice) {
+    const age = look.age; const same = VOICES.filter((v) => v.sex === look.sex);
+    const fit = same.filter((v) => v.age === age); const pool = fit.length ? fit : same;
+    d.voice = pick(rng(d.id + ':voice'), pool).id;
+  }
 }
 export function recruitedOf(A: Agency, s: School) { return A.recruited?.[s] ?? A.dets.filter((d) => d.school === s).length; }
 export function focusOf(A: Agency, s: School) { const mine = A.dets.filter((d) => d.school === s); return mine.find((d) => d.focus) || mine.at(0); }

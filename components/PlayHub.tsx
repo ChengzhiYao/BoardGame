@@ -9,6 +9,7 @@ import OpenRooms from '@/components/OpenRooms';
 import RanksCard from '@/components/RanksCard';
 import TonightCard from '@/components/TonightCard';
 import AgencyPet from '@/components/AgencyPet';
+import AgencyHero from '@/components/AgencyHero';
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getClientLang, setClientLang, type Lang } from '@/lib/i18n';
@@ -240,13 +241,14 @@ export default function PlayHub() {
         {space ? (
           <FloatSpace resetSignal={0} items={[
             { id: 'hello', col: 0, node: <div className="rounded-2xl bg-[#0b0c0f]/55 backdrop-blur-md border border-[#d8c7a8]/[0.12] px-5 py-4">{helloNode}</div> },
+            { id: 'agency', col: 0, node: <AgencyHero en={en} /> },
             { id: 'live', col: 0, node: liveNode },
             { id: 'start', col: 0, node: startNode },
             { id: 'grid', col: 1, node: gridNode },
             { id: 'played', col: 1, node: playedNode },
           ]} />
         ) : (<>
-          {helloNode}{liveNode}{startNode}{gridNode}{playedNode}
+          {helloNode}<AgencyHero en={en} />{liveNode}{startNode}{gridNode}{playedNode}
         </>)}
         <footer className="flex items-center justify-center gap-5 text-[12px] text-parchment/35 pt-2">
           <a href={en ? '/en?landing=1' : '/zh?landing=1'} className="hover:text-parchment/70">{en ? 'About MystNight' : '关于谜夜'}</a>

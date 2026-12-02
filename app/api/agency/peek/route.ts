@@ -2,13 +2,15 @@
 import { NextResponse } from 'next/server';
 import { createServerClient, createAdminClient } from '@/lib/supabase/server';
 import { STARTERS } from '@/lib/agency/data';
+import { ensureLook } from '@/lib/agency/engine';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   const en = new URL(req.url).searchParams.get('lang') === 'en';
   const { data: { user } } = await createServerClient().auth.getUser();
   const starter = STARTERS(en)[0];
-  const pet0 = { id: starter.id, school: starter.school, name: starter.name, look: starter.look };
+  const s0: any = { ...starter, lv: 1, xp: 0, born: 0 }; ensureLook(s0);
+  const pet0 = { id: starter.id, school: starter.school, name: starter.name, look: s0.look, voice: s0.voice };
   if (!user) return NextResponse.json({ ok: true, has: false, pet: pet0 });
   const { data } = await createAdminClient().from('agencies').select('state').eq('user_id', user.id).maybeSingle();
   const A: any = data?.state;
@@ -22,5 +24,7 @@ export async function GET(req: Request) {
   const next = active.filter((c) => (c.end || 0) > now).sort((a, b) => a.end - b.end)[0];
   const nextWho = next ? dets.find((d) => (next.team || []).includes(d.id))?.name : null;
   const idle = dets.filter((d) => !d.busy && !d.pending).length;
-  return NextResponse.json({ ok: true, has: true, pet: pick ? { id: pick.id, school: pick.school, name: pick.name, look: pick.look } : pet0, done, next: next ? { at: next.end, who: nextWho } : null, idle, stuck: (A.stuck || []).length });
+  const level = (() => { const REP = [0, 40, 120, 300, 600, 1000, 1600, 2500, 3800, 5500, 8000]; let l = 0; for (const t of REP) if ((A.rep || 0) >= t) l++; return l; })();
+  const crew = dets.filter((d) => !d.pending).map((d) => { const c = { ...d }; ensureLook(c); return { id: c.id, school: c.school, busy: !!c.busy, look: c.look }; });
+  return NextResponse.json({ ok: true, has: true, name: A.name, level, fac: A.fac, crew, cash: A.cash, pet: pick ? (() => { const c = { ...pick }; ensureLook(c); return { id: c.id, school: c.school, name: c.name, look: c.look, voice: c.voice }; })() : pet0, done, next: next ? { at: next.end, who: nextWho } : null, idle, stuck: (A.stuck || []).length });
 }

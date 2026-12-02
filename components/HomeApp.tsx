@@ -392,6 +392,16 @@ function AdminPanel({ lang }: { lang: Lang }) {
       {s.traffic && s.traffic.topRefs?.length > 0 && <div className="text-parchment/40 truncate">{en ? 'src' : '来源'}: {s.traffic.topRefs.map((r: any) => `${r.ref}·${r.n}`).join('  ')}</div>}
       {s.traffic && s.traffic.topPages?.length > 0 && <div className="text-parchment/40 truncate">{en ? 'top' : '热门页'}: {s.traffic.topPages.map((r: any) => `${r.path}·${r.n}`).join('  ')}</div>}
       {s.modeAll && <div className="text-parchment/40 truncate">{en ? 'all modes' : '各玩法累计'}: {Object.entries(s.modeAll).sort((a: any, b: any) => b[1] - a[1]).map(([k, n]: any) => `${k}·${n}`).join('  ')}</div>}
+      {s.traffic?.uvReal7d != null && <div className="text-parchment/40">{en ? 'real visitors (2+ pages)' : '真人访客(看了≥2页)'}: {en ? 'today' : '今日'} {s.traffic.uvRealToday} · 7d {s.traffic.uvReal7d}</div>}
+      {s.retention && (
+        <details className="pt-1 mt-1 border-t border-eldritch/15">
+          <summary className="cursor-pointer text-parchment/80">🔁 {en ? 'Retention' : '留存'} · {en ? 'next day' : '次日'} {s.retention.d1.rate ?? '–'}% ({s.retention.d1.back}/{s.retention.d1.n}) · {en ? 'within 7d' : '7 天内回来'} {s.retention.w1.rate ?? '–'}% ({s.retention.w1.back}/{s.retention.w1.n})</summary>
+          <div className="mt-1 text-[11px] text-parchment/60">{en ? 'New players (28d)' : '近 28 天新玩家'} {s.retention.funnel.newUsers} → {en ? 'said something' : '说过话'} {s.retention.funnel.talked} → {en ? 'played 5+ min' : '玩了 ≥5 分钟'} {s.retention.funnel.played5m} → {en ? 'finished a game' : '打完一局'} {s.retention.funnel.finished}</div>
+          <div className="text-[11px] text-parchment/60">{en ? 'Back within 7d — played 5+ min first time' : '7 天内回来:第一次玩起来了'} {s.retention.byFirstGame.played.back}/{s.retention.byFirstGame.played.n} · {en ? 'didn\'t' : '没玩起来'} {s.retention.byFirstGame.didnt.back}/{s.retention.byFirstGame.didnt.n}</div>
+          <table className="mt-1 w-full text-[11px] tabular-nums"><thead className="text-parchment/40"><tr><td>{en ? 'first day' : '首次来'}</td><td>{en ? 'new' : '人数'}</td><td>{en ? 'next day' : '次日'}</td><td>{en ? '7d' : '7天内'}</td></tr></thead>
+            <tbody>{[...s.retention.cohorts].reverse().map((c: any) => (<tr key={c.day}><td>{c.day.slice(5)}</td><td>{c.n}</td><td>{c.d1Ready ? c.d1 : '…'}</td><td>{c.w1Ready ? c.w1 : '…'}</td></tr>))}</tbody></table>
+        </details>
+      )}
       {Array.isArray(s.trend) && s.trend.length > 0 && (
         <details className="pt-1 mt-1 border-t border-eldritch/15">
           <summary className="cursor-pointer text-parchment/80">📈 {en ? '14-day trend' : '近14天趋势'}</summary>

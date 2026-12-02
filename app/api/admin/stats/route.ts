@@ -59,7 +59,7 @@ export async function GET() {
     if (m.sender_type === 'player' && m.sender_player_id) activePlayerSet.add(m.sender_player_id);
   });
 
-  const pl = await all<any>((a, b) => admin.from('players').select('user_id, room_id, joined_at').order('joined_at').range(a, b));
+  const pl = await all<any>((a, b) => admin.from('players').select('id, user_id, room_id, joined_at').order('joined_at').range(a, b));
   const distinctUsers = new Set(pl.map((p: any) => p.user_id).filter(Boolean)).size;
 
   // 真实游玩时长:同一房间相邻两条消息隔 ≤10 分钟才算在玩(挂着没关的房间不再把时长拉到几小时)
@@ -81,6 +81,41 @@ export async function GET() {
   for (const p of pl) { if (!p.joined_at || p.joined_at < since14) continue; const d = days[dayNY(p.joined_at)]; if (d && p.user_id) d.players.add(p.user_id); }
   for (const day of Object.values(firstSeen)) if (days[day]) days[day].newUsers++;
   const trend = Object.values(days).map((d: any) => ({ day: d.day, pv: d.pv, uv: d.uv.size, organic: d.organic, rooms: d.rooms, modes: d.modes, players: d.players.size, newUsers: d.newUsers }));
+  // ---- 留存(12/2):每个玩家哪几天来过(进房间 或 在房间里说话),按第一次来的那天分组 ----
+  // d1 = 第二天又来了;w1 = 之后 7 天里来过任何一天。站长自己的账号不算。
+  const since35 = new Date(Date.now() - 35 * 86400000).toISOString();
+  const pmsg = await all<any>((a, b) => admin.from('messages').select('room_id, sender_player_id, created_at').eq('sender_type', 'player').gte('created_at', since35).order('created_at').range(a, b));
+  const pUser: Record<string, string> = {}; for (const p of pl) if (p.id && p.user_id) pUser[p.id] = p.user_id;
+  const act: Record<string, Set<string>> = {}; const touch = (u: string, d: string) => { (act[u] ||= new Set()).add(d); };
+  for (const p of pl) if (p.user_id && p.joined_at) touch(p.user_id, dayNY(p.joined_at));
+  const talked = new Set<string>(); const talkRoom: Record<string, Set<string>> = {};
+  for (const m of pmsg) { const u = pUser[m.sender_player_id]; if (!u) continue; touch(u, dayNY(m.created_at)); talked.add(u); (talkRoom[u] ||= new Set()).add(m.room_id); }
+  const addDays = (d: string, n: number) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const today = dayNY(Date.now()); const ownerId = user.id;
+  const cohorts: Record<string, { day: string; n: number; d1: number; w1: number; d1Ready: boolean; w1Ready: boolean }> = {};
+  for (let i = 27; i >= 1; i--) { const d = dayNY(Date.now() - i * 86400000); cohorts[d] = { day: d, n: 0, d1: 0, w1: 0, d1Ready: addDays(d, 1) < today, w1Ready: addDays(d, 7) < today }; }
+  // 新玩家第一次来的那天:有没有说话、有没有真的玩起来(房间里连续有动静 ≥5 分钟)、房间有没有打完
+  const roomEnded = new Set<string>(); { const ended = await all<any>((a, b) => admin.from('rooms').select('id').eq('game_state', 'ended').gte('created_at', since35).range(a, b)); for (const r of ended) roomEnded.add(r.id); }
+  const roomsOf: Record<string, Set<string>> = {}; for (const p of pl) if (p.user_id && p.joined_at && firstSeen[p.user_id] === dayNY(p.joined_at)) (roomsOf[p.user_id] ||= new Set()).add(p.room_id);
+  const funnel = { newUsers: 0, talked: 0, played5m: 0, finished: 0, cameBackD1: 0, cameBackW1: 0 };
+  for (const [u, d0] of Object.entries(firstSeen)) {
+    if (u === ownerId) continue; const c = cohorts[d0]; if (!c) continue; const days = act[u] || new Set<string>();
+    c.n++; if (days.has(addDays(d0, 1))) c.d1++; let back = false; for (let k = 1; k <= 7; k++) if (days.has(addDays(d0, k))) back = true; if (back) c.w1++;
+    funnel.newUsers++; const rs = Array.from(roomsOf[u] || []);
+    if (rs.some((r) => talkRoom[u]?.has(r))) funnel.talked++;
+    if (rs.some((r) => (active[r] || 0) >= 5 * 60000)) funnel.played5m++;
+    if (rs.some((r) => roomEnded.has(r))) funnel.finished++;
+    if (c.d1Ready && days.has(addDays(d0, 1))) funnel.cameBackD1++; if (c.w1Ready && back) funnel.cameBackW1++;
+  }
+  const sum = (k: 'd1' | 'w1') => { const ready = Object.values(cohorts).filter((c) => (k === 'd1' ? c.d1Ready : c.w1Ready)); const n = ready.reduce((x, c) => x + c.n, 0); const y = ready.reduce((x, c) => x + c[k], 0); return { n, back: y, rate: n ? Math.round((100 * y) / n) : null }; };
+  // 「玩起来」的新玩家和没玩起来的,第二天回来的比例(看第一次体验有多重要)
+  let goodN = 0, goodBack = 0, badN = 0, badBack = 0;
+  for (const [u, d0] of Object.entries(firstSeen)) { if (u === ownerId) continue; const c = cohorts[d0]; if (!c || !c.w1Ready) continue; const good = Array.from(roomsOf[u] || []).some((r) => (active[r] || 0) >= 5 * 60000); let back = false; for (let k = 1; k <= 7; k++) if (act[u]?.has(addDays(d0, k))) back = true; if (good) { goodN++; if (back) goodBack++; } else { badN++; if (back) badBack++; } }
+  const retention = { d1: sum('d1'), w1: sum('w1'), byFirstGame: { played: { n: goodN, back: goodBack }, didnt: { n: badN, back: badBack } }, cohorts: Object.values(cohorts).filter((c) => c.n > 0), funnel };
+  // 机器流量:没有 cookie 的访问每次都是一个「新访客」、只看一页。只算看了 ≥2 页的访客当「真人访客」
+  const vidPv: Record<string, number> = {}; for (const r of pvRows) if (r.vid) vidPv[r.vid] = (vidPv[r.vid] || 0) + 1;
+  const vidPvT: Record<string, number> = {}; for (const r of pvRows) if (r.vid && r.created_at >= todayISO) vidPvT[r.vid] = (vidPvT[r.vid] || 0) + 1;
+  (traffic as any).uvReal7d = Object.values(vidPv).filter((n) => n >= 2).length; (traffic as any).uvRealToday = Object.values(vidPvT).filter((n) => n >= 2).length;
   // 各玩法累计局数(不写死玩法列表,新玩法自动出现)
   const allModes = await all<any>((a, b) => admin.from('rooms').select('mode').range(a, b));
   const modeAll: Record<string, number> = {}; for (const r of allModes) modeAll[r.mode || '?'] = (modeAll[r.mode || '?'] || 0) + 1;
@@ -119,5 +154,6 @@ export async function GET() {
     traffic,
     modeAll,
     trend,
+    retention,
   });
 }

@@ -28,7 +28,9 @@ export async function POST(req: Request) {
       const d = /iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(ua) ? 't' : /Mobi|iPhone|iPod|Android.*Mobile|Windows Phone/i.test(ua) ? 'm' : 'd';
       const os = /iPhone|iPad|iPod/i.test(ua) ? 'ios' : /Android/i.test(ua) ? 'android' : /Mac OS X/i.test(ua) ? 'mac' : /Windows/i.test(ua) ? 'windows' : /Linux|CrOS/i.test(ua) ? 'linux' : 'other';
       const wx = /MicroMessenger/i.test(ua) ? 1 : 0;
-      await admin.from('app_kv').upsert({ key: `dev:${vid}`, value: { d, os, wx, at: Date.now() } }, { onConflict: 'key' });
+      const val = { d, os, wx, at: Date.now() };
+      let { error } = await admin.from('app_kv').upsert({ key: `dev:${vid}`, value: val });
+      if (error) { console.warn('[track] dev kv', error.message); ({ error } = await admin.from('app_kv').upsert({ key: `dev:${vid}`, value: JSON.stringify(val) })); if (error) console.warn('[track] dev kv str', error.message); }
       res.cookies.set('dv', d, { maxAge: 31536000, path: '/', sameSite: 'lax' });
     } } catch {}
   return res;

@@ -47,7 +47,7 @@ export async function GET() {
   // 访客用什么设备(12/2 起才开始记,只算记到了的访客)
   const devices: Record<string, number> = {}; const oses: Record<string, number> = {}; let devKnown = 0;
   try { const ids = Array.from(vid7); for (let i = 0; i < ids.length; i += 200) { const { data: kv } = await admin.from('app_kv').select('value').in('key', ids.slice(i, i + 200).map((v) => `dev:${v}`));
-      for (const r of kv || []) { const v: any = r.value || {}; devKnown++; devices[v.d === 'm' ? 'mobile' : v.d === 't' ? 'tablet' : 'desktop'] = (devices[v.d === 'm' ? 'mobile' : v.d === 't' ? 'tablet' : 'desktop'] || 0) + 1; oses[v.os || 'other'] = (oses[v.os || 'other'] || 0) + 1; } } } catch {}
+      for (const r of kv || []) { let v: any = r.value || {}; if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = {}; } } devKnown++; devices[v.d === 'm' ? 'mobile' : v.d === 't' ? 'tablet' : 'desktop'] = (devices[v.d === 'm' ? 'mobile' : v.d === 't' ? 'tablet' : 'desktop'] || 0) + 1; oses[v.os || 'other'] = (oses[v.os || 'other'] || 0) + 1; } } } catch {}
   const traffic = { pvToday, uvToday: vidToday.size, pv7d: pvRows.length, uv7d: vid7.size, organic7d: organic7, topPages, topRefs, devices, oses, devKnown };
 
 
@@ -104,7 +104,6 @@ export async function GET() {
     funnel.newUsers++; const rs = Array.from(roomsOf[u] || []);
     if (rs.some((r) => talkRoom[u]?.has(r))) funnel.talked++;
     if (rs.some((r) => (active[r] || 0) >= 5 * 60000)) funnel.played5m++;
-    if (rs.some((r) => roomEnded.has(r))) funnel.finished++;
     if (c.d1Ready && days.has(addDays(d0, 1))) funnel.cameBackD1++; if (c.w1Ready && back) funnel.cameBackW1++;
   }
   const sum = (k: 'd1' | 'w1') => { const ready = Object.values(cohorts).filter((c) => (k === 'd1' ? c.d1Ready : c.w1Ready)); const n = ready.reduce((x, c) => x + c.n, 0); const y = ready.reduce((x, c) => x + c[k], 0); return { n, back: y, rate: n ? Math.round((100 * y) / n) : null }; };

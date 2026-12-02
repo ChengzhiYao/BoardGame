@@ -86,7 +86,12 @@ export async function POST(req: Request) {
       case 'focus': err = E.setFocus(A, String(body.id || '')); break;
       case 'dismiss': err = E.dismiss(A, String(body.id || '')); break;
       case 'squad': err = E.setSquad(A, Array.isArray(body.ids) ? body.ids.map(String) : [], now); break;
-      case 'seen': A.reports.forEach((r) => { r.seen = true; }); break;
+      case 'seen': A.reports.forEach((r) => { r.seen = true; }); A.drops = []; break;
+      case 'buy': err = E.buy(A, String(body.def || ''), now); break;
+      case 'place': err = E.place(A, String(body.uid || '')); break;
+      case 'unplace': E.unplace(A, String(body.uid || '')); break;
+      case 'equip': err = E.equip(A, String(body.id || ''), String(body.uid || '')); break;
+      case 'unequip': err = E.unequip(A, String(body.id || ''), body.slot); break;
       case 'rename': { const n = String(body.name || '').trim().slice(0, 16); if (n) A.name = n; else err = 'name'; break; }
       default: err = 'act';
     }

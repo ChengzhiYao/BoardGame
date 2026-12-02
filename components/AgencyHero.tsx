@@ -9,7 +9,7 @@ export default function AgencyHero({ en }: { en: boolean }) {
   useEffect(() => { fetch(`/api/agency/peek?lang=${en ? 'en' : 'zh'}`).then((r) => r.json()).then(setD).catch(() => setD({ has: false })); }, [en]);
   const send = () => {
     const w = frame.current?.contentWindow; if (!w || !d) return;
-    w.postMessage({ type: 'room', level: d.level || 1, fac: d.fac || {} }, location.origin);
+    w.postMessage({ type: 'room', level: d.level || 1, fac: d.fac || {}, decor: d.decor || {}, trophies: d.trophies || [] }, location.origin);
     w.postMessage({ type: 'dets', dets: d.crew?.length ? d.crew : [d.pet].filter(Boolean) }, location.origin);
   };
   useEffect(() => {

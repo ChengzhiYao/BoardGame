@@ -12,19 +12,19 @@ export const ATTR_NAME: Record<Attr, [string, string]> = {
 export const SCHOOLS: Record<School, { zh: string; en: string; from: [string, string]; color: string; base: Record<Attr, number>; grow: Record<Attr, number> }> = {
   rookie: { zh: '事务所元老', en: 'Founding staff', from: ['开社就在', 'Here from day one'], color: '#b9b2a3', base: { logic: 6, insight: 6, nerve: 6, might: 6 }, grow: { logic: 1, insight: 1, nerve: 1, might: 1 } },
   logic: { zh: '谜题派', en: 'Puzzler', from: ['海龟汤', 'Soup puzzles'], color: '#7fb8d8', base: { logic: 12, insight: 6, nerve: 4, might: 3 }, grow: { logic: 3, insight: 1, nerve: 1, might: 0.5 } },
-  insight: { zh: '刑侦派', en: 'Homicide', from: ['剧本杀 · 血染钟楼', 'Murder mystery · Bloodbound'], color: '#d88f7f', base: { logic: 7, insight: 12, nerve: 5, might: 5 }, grow: { logic: 1.5, insight: 3, nerve: 1, might: 1 } },
+  insight: { zh: '刑侦派', en: 'Homicide', from: ['剧本杀', 'Murder mystery'], color: '#d88f7f', base: { logic: 7, insight: 12, nerve: 5, might: 5 }, grow: { logic: 1.5, insight: 3, nerve: 1, might: 1 } },
   occult: { zh: '神秘学派', en: 'Occultist', from: ['克苏鲁跑团', 'Call of Cthulhu'], color: '#a78bfa', base: { logic: 6, insight: 6, nerve: 12, might: 4 }, grow: { logic: 1, insight: 1, nerve: 3, might: 1 } },
-  action: { zh: '行动派', en: 'Field agent', from: ['DnD 冒险', 'D&D adventures'], color: '#9fbf7f', base: { logic: 3, insight: 5, nerve: 7, might: 12 }, grow: { logic: 0.5, insight: 1, nerve: 1.5, might: 3 } },
+  action: { zh: '行动派', en: 'Field agent', from: ['血染钟楼', 'Bloodbound'], color: '#9fbf7f', base: { logic: 3, insight: 5, nerve: 7, might: 12 }, grow: { logic: 0.5, insight: 1, nerve: 1.5, might: 3 } },
 };
 
 // 玩法 → 流派
-export const MODE_SCHOOL: Record<string, School> = { soup: 'logic', jbs: 'insight', botc: 'insight', coc: 'occult', dnd: 'action' };
+export const MODE_SCHOOL: Record<string, School> = { soup: 'logic', jbs: 'insight', botc: 'action', coc: 'occult' };
 // 去哪玩能招到这个流派的人
 export const SCHOOL_LINK: Record<Exclude<School, 'rookie'>, { href: string; zh: string; en: string }> = {
   logic: { href: '/daily', zh: '喝一碗海龟汤', en: 'Solve a soup' },
-  insight: { href: '/play', zh: '玩一场剧本杀或血染钟楼', en: 'Play a murder mystery or Bloodbound' },
+  insight: { href: '/play', zh: '玩一场剧本杀', en: 'Play a murder mystery' },
   occult: { href: '/play', zh: '跑一次克苏鲁', en: 'Play a Call of Cthulhu story' },
-  action: { href: '/play', zh: '打一次 DnD 冒险', en: 'Play a D&D adventure' },
+  action: { href: '/play', zh: '玩一局血染钟楼', en: 'Play a Bloodbound game' },
 };
 
 export const MAX_LV = 30;
@@ -43,7 +43,7 @@ export type Fac = keyof typeof FAC;
 export const TRAIN_COST = 50;
 
 // 每局给的经验基数
-export const CREDIT_XP: Record<School, number> = { rookie: 0, logic: 60, insight: 90, occult: 120, action: 110 };
+export const CREDIT_XP: Record<School, number> = { rookie: 0, logic: 60, insight: 90, occult: 120, action: 100 };
 export const DAILY_CAP = 4; // 每个流派每天最多算几局
 // 招人要靠多玩：同一流派累计玩到这些局数时各招一名（第 1 名要 3 局，越往后越难）
 export const RECRUIT_AT = [3, 8, 15, 25, 40, 60];

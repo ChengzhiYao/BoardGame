@@ -7,7 +7,7 @@ import { SCHOOLS } from './data';
 const ROLE: Record<string, [string, string]> = {
   soup: ['从这碗海龟汤的故事里走出来的人：可以是汤里的某个人物、目击者、幸存者，或者当年经手这件事的人。性格古怪、冷静，擅长「看起来不可能」的案子。', 'someone who stepped out of this lateral-thinking puzzle’s story: a character in it, a witness, a survivor, or whoever handled the case back then. Odd, calm, good at "impossible" cases.'],
   jbs: ['来自这场剧本杀：可以是剧本里的某个角色，或者被玩家揪出来、后来改过自新当了线人的凶手。偏刑侦，懂动机、会审讯、看人准。', 'from this murder mystery: one of its characters, or the culprit the player caught who later turned informant. A homicide type — reads motives, interrogates, sizes people up.'],
-  botc: ['来自这局血染钟楼的小镇：某个镇民或幸存者。偏刑侦，擅长识破谎言。', 'from this Bloodbound village: a townsfolk or a survivor. Good at spotting lies.'],
+  botc: ['来自这局血染钟楼的小镇：熬过了恶魔之夜的镇民、守夜人或猎人。胆大手快，擅长追捕、潜入、动手。', 'from this Bloodbound village: a townsfolk, watchman or hunter who survived the demon’s nights. Bold and quick — good at chases, break-ins and fights.'],
   coc: ['这次克苏鲁调查里见过「那个东西」的幸存者，带着后遗症（某种恐惧、理智上的裂缝、奇怪的习惯）。专接灵异、失踪、邪教的案子。', 'a survivor of this Call of Cthulhu investigation who saw "the thing", carrying scars (a phobia, a crack in their sanity, an odd habit). Takes occult, disappearance and cult cases.'],
   dnd: ['这次冒险里的同伴或被救下的人，后来流落到 1920 年代的雾港。擅长追捕、潜入、动手。', 'a companion or rescued NPC from this adventure who later washed up in 1920s Fog Harbor. Good at chases, break-ins and fights.'],
 };

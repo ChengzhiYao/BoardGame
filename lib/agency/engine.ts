@@ -1,5 +1,6 @@
 // 侦探社引擎：纯函数，不碰数据库。离线进度靠「打开时补算」：案子记开始/结束时间，打开时把到点的结算掉。
 // 随机数全部用案件 id 做种子，同一个案子不管什么时候结算结果都一样（刷新页面不能重抽）。
+import { type Item, type DecorSlot, type GearSlot, rollDrops, decorDef, trophyDef, TROPHY_SLOTS } from './items';
 import { ATTRS, Attr, School, SCHOOLS, MAX_LV, xpNeed, agencyLevel, FAC, Fac, TRAIN_COST, CREDIT_XP, DAILY_CAP, nextRecruitAt, VOICES, type Look, PLACES, EVENTS, STARTERS } from './data';
 
 export type Det = {
@@ -7,6 +8,7 @@ export type Det = {
   bio: string; quirk: string; line: string;
   origin?: { mode: string; room: string; title: string; at: string }; look?: Look;
   busy?: string; focus?: boolean; pending?: boolean; born: number; voice?: string;
+  gear?: Partial<Record<GearSlot, string>>; bonus?: Partial<Record<Attr, number>>;
 };
 export type Case = {
   id: string; t: number; theme: Attr; title: string; titleEn: string;
@@ -31,7 +33,7 @@ const r01 = (seed: string) => rng(seed)();
 const pick = <T,>(r: () => number, xs: T[]) => xs.at(Math.floor(r() * xs.length)) as T;
 
 // —— 侦探属性
-export function statOf(d: Det, a: Attr) { const s = SCHOOLS[d.school]; return Math.round(s.base[a] + s.grow[a] * (d.lv - 1)); }
+export function statOf(d: Det, a: Attr) { const s = SCHOOLS[d.school]; return Math.round(s.base[a] + s.grow[a] * (d.lv - 1)) + (d.bonus?.[a] || 0); }
 export function teamStat(ds: Det[], a: Attr) { return ds.reduce((n, d) => n + statOf(d, a), 0); }
 export function chance(c: Case, ds: Det[]) {
   if (!ds.length) return 0;
@@ -186,6 +188,8 @@ export function applyCredits(A: Agency, credits: Credit[], now: number, retro: b
     const k = (A.tally[c.school] || 0) + 1; A.tally[c.school] = k;
     const xp = CREDIT_XP[c.school] * c.q;
     A.rep += Math.round(6 * c.q); // 玩局本身也给事务所声望
+    // 掉落：装备 / 战利品（补算以前的局时每个流派最多掉一次，免得一开张就一大堆）
+    if (!retro || (perSchool[c.school] || 0) <= 1) { for (const it of rollDrops(c.key, c.mode, now)) addItem(A, it, true); }
     if (!retro && r01(`echo?${c.key}`) < 0.4) { const e = echoCase(A, c, now); if (e) A.board.unshift(e); }
     const need = nextRecruitAt(recruitedOf(A, c.school));
     if (need !== undefined && k >= need && A.dets.length < rosterCap(A)) {
@@ -217,6 +221,40 @@ export function ensureLook(d: Det) {
   }
 }
 export function recruitedOf(A: Agency, s: School) { return A.recruited?.[s] ?? A.dets.filter((d) => d.school === s).length; }
+// —— 物品
+export function addItem(A: Agency, it: Item, drop = false) {
+  A.inv = [...(A.inv || []), it].slice(-200);
+  if (drop) A.drops = [...(A.drops || []), it.uid].slice(-20);
+}
+export function recalcBonus(A: Agency, d: Det) {
+  const b: Partial<Record<Attr, number>> = {};
+  for (const uid of Object.values(d.gear || {})) { const it = (A.inv || []).find((x) => x.uid === uid); for (const [k, v] of Object.entries(it?.bonus || {})) b[k as Attr] = (b[k as Attr] || 0) + (v as number); }
+  d.bonus = b;
+}
+export function buy(A: Agency, defId: string, now: number): string | null {
+  const def = decorDef(defId); if (!def) return 'item';
+  if ((A.inv || []).some((x) => x.def === defId)) return 'owned';
+  if (A.cash < def.price) return 'cash';
+  A.cash -= def.price; const uid = `d${now.toString(36)}${Math.floor(Math.random() * 1e5).toString(36)}`; addItem(A, { uid, def: defId, at: now });
+  A.decor = { ...(A.decor || {}), [def.slot]: uid }; return null; // 买了直接摆上
+}
+export function place(A: Agency, uid: string): string | null {
+  const it = (A.inv || []).find((x) => x.uid === uid); if (!it) return 'item';
+  const dd = decorDef(it.def); if (dd) { A.decor = { ...(A.decor || {}), [dd.slot]: uid }; return null; }
+  if (trophyDef(it.def)) { const t = (A.trophies || []).filter((x) => x !== uid); A.trophies = [uid, ...t].slice(0, TROPHY_SLOTS); return null; }
+  return 'item';
+}
+export function unplace(A: Agency, uid: string) { A.trophies = (A.trophies || []).filter((x) => x !== uid); for (const [k, v] of Object.entries(A.decor || {})) if (v === uid) delete (A.decor as any)[k]; }
+export function equip(A: Agency, detId: string, uid: string): string | null {
+  const d = A.dets.find((x) => x.id === detId); const it = (A.inv || []).find((x) => x.uid === uid);
+  if (!d || !it || !it.def.includes('.') || !it.bonus) return 'item';
+  const slot = it.def.split('.')[0] as GearSlot;
+  for (const o of A.dets) if (o.gear) for (const [k, v] of Object.entries(o.gear)) if (v === uid) { delete (o.gear as any)[k]; recalcBonus(A, o); }
+  d.gear = { ...(d.gear || {}), [slot]: uid }; recalcBonus(A, d); return null;
+}
+export function unequip(A: Agency, detId: string, slot: GearSlot): string | null {
+  const d = A.dets.find((x) => x.id === detId); if (!d?.gear) return 'item'; delete d.gear[slot]; recalcBonus(A, d); return null;
+}
 export function focusOf(A: Agency, s: School) { const mine = A.dets.filter((d) => d.school === s); return mine.find((d) => d.focus) || mine.at(0); }
 
 // —— 玩家操作

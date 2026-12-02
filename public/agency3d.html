@@ -37,6 +37,11 @@
     L.skin = SKIN[Math.floor(r() * SKIN.length)];
     L.coat = typeof L.coatColor === 'number' ? L.coatColor : pick(r, COAT);
     L.shirt = pick(r, SHIRT); L.tie = pick(r, TIE);
+    const G = d.gear || {};
+    if (G.hat) { L.hat = G.hat.type; L.hatColor = G.hat.color; }
+    if (G.coat) { L.outfit = G.coat.type === 'cape' ? 'suit' : G.coat.type; L.cape = G.coat.type === 'cape'; L.coat = G.coat.color; }
+    if (G.pants) L.legColor = G.pants.color;
+    L.acc = G.acc ? G.acc.type : null; L.rar = Math.max(-1, ...Object.values(G).map((x) => x.r || 0));
     L.headW = 0.9 + r() * 0.22; L.headH = 0.95 + r() * 0.15; L.build = 0.88 + r() * 0.3; L.tall = 0.94 + r() * 0.12;
     return L;
   }
@@ -47,7 +52,7 @@
     const skin = mat(L.skin), coat = mat(L.coat), shirt = mat(L.shirt), hairM = mat(HAIR[L.hair]), dark = mat(0x1a1714), tie = mat(L.tie);
     const B = L.build;
     // 腿和鞋
-    const legM = L.outfit === 'dress' ? skin : mat(new T.Color(L.coat).multiplyScalar(0.7).getHex());
+    const legM = L.outfit === 'dress' && L.legColor == null ? skin : mat(L.legColor != null ? L.legColor : new T.Color(L.coat).multiplyScalar(0.7).getHex());
     for (const s of [-1, 1]) {
       body.add(mesh(new T.CylinderGeometry(0.07 * B, 0.065 * B, 0.7, 6), legM, s * 0.1 * B, 0.38, 0));
       body.add(mesh(new T.BoxGeometry(0.11, 0.07, 0.2), dark, s * 0.1 * B, 0.035, 0.04));
@@ -117,15 +122,38 @@
     if (L.glasses === 'round') { const gm = mat(0x2a2520, { metalness: 0.5 }); for (const s of [-1, 1]) head.add(mesh(new T.TorusGeometry(0.038, 0.007, 4, 12), gm, s * hw * 0.38, 0.03, hw * 0.95)); head.add(mesh(new T.BoxGeometry(0.04, 0.008, 0.008), gm, 0, 0.035, hw * 0.97)); }
     if (L.glasses === 'monocle') head.add(mesh(new T.TorusGeometry(0.04, 0.008, 4, 12), mat(0xc9a96e, { metalness: 0.7, roughness: 0.3 }), hw * 0.38, 0.03, hw * 0.96));
     // 帽子
-    const hatM = mat(new T.Color(L.coat).multiplyScalar(0.55).getHex());
+    const hatM = mat(L.hatColor != null ? L.hatColor : new T.Color(L.coat).multiplyScalar(0.55).getHex());
     const top = hh * 0.86;
     if (L.hat === 'fedora') { head.add(mesh(new T.CylinderGeometry(hw * 1.75, hw * 1.75, 0.02, 14), hatM, 0, top, 0)); head.add(mesh(new T.CylinderGeometry(hw * 0.82, hw * 1.0, 0.15, 10), hatM, 0, top + 0.08, 0)); head.add(mesh(new T.CylinderGeometry(hw * 1.01, hw * 1.01, 0.035, 10), mat(0x1a1612), 0, top + 0.03, 0)); }
     if (L.hat === 'bowler') { head.add(mesh(new T.CylinderGeometry(hw * 1.35, hw * 1.35, 0.02, 14), hatM, 0, top, 0)); const c = mesh(new T.SphereGeometry(hw * 1.02, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hatM, 0, top, 0); head.add(c); }
     if (L.hat === 'cap') { const c = mesh(new T.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hatM, 0, top - 0.03, -0.01); c.scale.set(hw * 1.12, 0.1, hw * 1.15); head.add(c); head.add(mesh(new T.BoxGeometry(hw * 1.3, 0.015, 0.1), hatM, 0, top - 0.03, hw * 1.05)); }
     if (L.hat === 'cloche') { const c = mesh(new T.SphereGeometry(hw * 1.12, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.6), hatM, 0, top - 0.06, 0); head.add(c); head.add(mesh(new T.TorusGeometry(hw * 1.05, 0.018, 4, 14), mat(L.tie), 0, top - 0.02, 0).rotateX(Math.PI / 2)); }
+    if (L.hat === 'deerstalker') { const c = mesh(new T.SphereGeometry(hw * 1.1, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.55), hatM, 0, top - 0.05, 0); head.add(c); for (const z of [1, -1]) head.add(mesh(new T.BoxGeometry(hw * 1.1, 0.014, 0.1), hatM, 0, top - 0.06, z * hw * 1.05)); for (const x of [-1, 1]) head.add(mesh(new T.BoxGeometry(0.03, 0.09, 0.09), hatM, x * hw * 1.05, top - 0.12, 0)); head.add(mesh(new T.SphereGeometry(0.02, 5, 4), hatM, 0, top + 0.08, 0)); }
     if (L.hat === 'beret') { const c = mesh(new T.SphereGeometry(1, 10, 6), hatM, -0.03, top + 0.02, 0); c.scale.set(hw * 1.15, 0.07, hw * 1.1); c.rotation.z = 0.2; head.add(c); }
+    // 斗篷
+    if (L.cape) { const cp = mesh(new T.ConeGeometry(0.36 * B, 0.95, 10, 1, true, Math.PI * 0.55, Math.PI * 0.9), coat, 0, 0.92, -0.03); cp.material = coat.clone(); cp.material.side = T.DoubleSide; body.add(cp); body.add(mesh(new T.TorusGeometry(0.16 * B, 0.035, 4, 12), coat, 0, 1.36, 0).rotateX(Math.PI / 2)); }
+    // 饰品
+    const gold = mat(0xd8b860, { metalness: 0.7, roughness: 0.3 });
+    if (L.acc === 'pipe') { const pp = new T.Group(); pp.position.set(0.05, -0.1, hw * 0.95); pp.add(mesh(new T.CylinderGeometry(0.008, 0.008, 0.12, 5), dark).rotateX(Math.PI / 2)); pp.add(mesh(new T.CylinderGeometry(0.025, 0.02, 0.05, 6), mat(0x4a2a1a), 0.0, 0.02, 0.06)); head.add(pp); }
+    if (L.acc === 'watch') { body.add(mesh(new T.TorusGeometry(0.06, 0.006, 4, 10, Math.PI), gold, 0.08, 1.02, 0.19 * B).rotateZ(Math.PI)); body.add(mesh(new T.CylinderGeometry(0.03, 0.03, 0.01, 10), gold, 0.13, 0.98, 0.195 * B).rotateX(Math.PI / 2)); }
+    if (L.acc === 'brooch') body.add(mesh(new T.OctahedronGeometry(0.03), mat([0xb8bcc4, 0x4a8ad8, 0xa060ff, 0xf0b44c][Math.max(0, L.rar)], { metalness: 0.5, emissive: L.rar >= 2 ? 0x221133 : 0x000000 }), -0.1 * B, 1.24, 0.2 * B));
+    if (L.acc === 'scarf') { body.add(mesh(new T.TorusGeometry(0.13 * B, 0.045, 5, 12), mat(L.tie), 0, 1.36, 0).rotateX(Math.PI / 2)); body.add(mesh(new T.BoxGeometry(0.07, 0.24, 0.03), mat(L.tie), 0.08, 1.2, 0.18 * B)); }
+    if (L.acc === 'cane') { const cn = mesh(new T.CylinderGeometry(0.015, 0.015, 0.85, 5), mat(0x2a1a10), 0, -0.95, 0.06); arms[0].add(cn); arms[0].add(mesh(new T.SphereGeometry(0.03, 6, 5), gold, 0, -0.55, 0.06)); }
+    if (L.acc === 'lens') { const p = new T.Group(); p.add(mesh(new T.TorusGeometry(0.06, 0.012, 5, 12), gold)); p.add(mesh(new T.CylinderGeometry(0.012, 0.012, 0.12, 5), dark, 0, -0.1, 0)); p.position.set(0, -0.68, 0.04); arms[0].add(p); arms[0].rotation.x = -0.35; }
+    // 稀有度特效：史诗 = 脚下紫色光环，神话 = 金色光晕 + 环绕的光点
+    let fx = null;
+    if (L.rar >= 2) {
+      const col = L.rar === 3 ? 0xf0b44c : 0xa078ff;
+      const ring = new T.Mesh(new T.RingGeometry(0.3, 0.42, 28), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
+      fx = { ring, sparks: [] };
+      if (L.rar === 3) {
+        const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c2 = cv.getContext('2d'); const gr = c2.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,220,140,.55)'); gr.addColorStop(1, 'rgba(255,200,100,0)'); c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64);
+        const aura = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), blending: T.AdditiveBlending, depthWrite: false, transparent: true })); aura.scale.set(1.2, 1.9, 1); aura.position.y = 0.95; g.add(aura);
+        for (let i = 0; i < 6; i++) { const sp = new T.Mesh(new T.SphereGeometry(0.022, 5, 4), new T.MeshBasicMaterial({ color: 0xffe6a0 })); g.add(sp); fx.sparks.push(sp); }
+      }
+    }
     g.scale.setScalar(L.tall);
-    g.userData = { id: d.id, head, arms, body, phase: r() * 6.28, hop: 0 };
+    g.userData = { id: d.id, head, arms, body, phase: r() * 6.28, hop: 0, fx };
     return g;
   }
 
@@ -141,9 +169,92 @@
   const hemi = new T.HemisphereLight(0x8899bb, 0x2a2018, 0.55); scene.add(hemi);
   const moon = new T.DirectionalLight(0x6f8fc8, 0.5); moon.position.set(-3, 4, -2); scene.add(moon);
 
+
+  // —— 家具：按 款式(shape) + 颜色 拼出来，原点在摆放点
+  function decorMesh(slot, shape, color) {
+    const g = new T.Group(); const C = mat(color), D = mat(new T.Color(color).multiplyScalar(0.6).getHex()), brass = mat(0xb89a5a, { metalness: 0.6, roughness: 0.35 }), wood = mat(0x4a3020), glow = (c) => new T.MeshBasicMaterial({ color: c });
+    const A = (o, x = 0, y = 0, z = 0) => { o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+    if (slot === 'lamp') {
+      if (shape === 'banker') { A(new T.Mesh(new T.BoxGeometry(0.22, 0.03, 0.1), brass), 0, 0.015); A(new T.Mesh(new T.CylinderGeometry(0.01, 0.01, 0.22, 5), brass), 0, 0.13); A(new T.Mesh(new T.CylinderGeometry(0.03, 0.11, 0.07, 10, 1, true, 0, Math.PI), new T.MeshStandardMaterial({ color, side: T.DoubleSide, emissive: color, emissiveIntensity: 0.25 })), 0, 0.25).rotation.z = Math.PI / 2; }
+      else if (shape === 'tiffany') { A(new T.Mesh(new T.CylinderGeometry(0.05, 0.07, 0.04, 8), brass), 0, 0.02); A(new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.28, 5), brass), 0, 0.16); A(new T.Mesh(new T.ConeGeometry(0.16, 0.12, 10, 1, true), new T.MeshStandardMaterial({ color, side: T.DoubleSide, emissive: color, emissiveIntensity: 0.5, flatShading: true })), 0, 0.33); }
+      else if (shape === 'goose') { A(new T.Mesh(new T.CylinderGeometry(0.06, 0.07, 0.03, 10), C), 0, 0.015); const n = A(new T.Mesh(new T.TorusGeometry(0.12, 0.01, 4, 10, Math.PI * 0.8), brass), 0.08, 0.14); n.rotation.z = Math.PI * 0.3; A(new T.Mesh(new T.ConeGeometry(0.06, 0.08, 8, 1, true), new T.MeshStandardMaterial({ color, side: T.DoubleSide })), 0.18, 0.2).rotation.z = 0.8; }
+      else if (shape === 'oil') { A(new T.Mesh(new T.SphereGeometry(0.07, 8, 6), C), 0, 0.06); A(new T.Mesh(new T.CylinderGeometry(0.045, 0.055, 0.14, 10), new T.MeshStandardMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.55, emissive: 0xffb050, emissiveIntensity: 0.6 })), 0, 0.19); }
+      else { A(new T.Mesh(new T.CylinderGeometry(0.05, 0.06, 0.08, 8), C), 0, 0.04); A(new T.Mesh(new T.SphereGeometry(0.11, 12, 10), new T.MeshStandardMaterial({ color: 0xfff2d0, emissive: color, emissiveIntensity: 0.5, transparent: true, opacity: 0.85 })), 0, 0.2); }
+    } else if (slot === 'sofa') {
+      if (shape === 'bench') { A(new T.Mesh(new T.BoxGeometry(1.4, 0.06, 0.38), mat(color)), 0, 0.42); for (const x of [-0.6, 0.6]) A(new T.Mesh(new T.BoxGeometry(0.06, 0.42, 0.34), D), x, 0.21); }
+      else if (shape === 'wing') { A(new T.Mesh(new T.BoxGeometry(0.7, 0.3, 0.62), C), 0, 0.32); A(new T.Mesh(new T.BoxGeometry(0.7, 0.75, 0.14), C), 0, 0.72, -0.27); for (const x of [-1, 1]) { A(new T.Mesh(new T.BoxGeometry(0.12, 0.42, 0.55), C), x * 0.35, 0.55, 0); A(new T.Mesh(new T.BoxGeometry(0.1, 0.3, 0.28), C), x * 0.33, 0.9, -0.2); } }
+      else if (shape === 'chaise') { A(new T.Mesh(new T.BoxGeometry(1.5, 0.28, 0.6), C), 0, 0.3); A(new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.6, 10), C), -0.72, 0.55, 0).rotation.x = Math.PI / 2; A(new T.Mesh(new T.BoxGeometry(0.9, 0.4, 0.12), C), -0.25, 0.62, -0.25); }
+      else { const w = shape === 'loveseat' ? 1.1 : 1.5; A(new T.Mesh(new T.BoxGeometry(w, 0.32, 0.65), C), 0, 0.3); A(new T.Mesh(new T.BoxGeometry(w, 0.5, 0.16), C), 0, 0.62, -0.26); for (const x of [-1, 1]) A(new T.Mesh(new T.BoxGeometry(0.16, 0.42, 0.65), C), x * w / 2, 0.42); if (shape === 'chester') for (let i = 0; i < 6; i++) A(new T.Mesh(new T.SphereGeometry(0.018, 4, 3), D), -w / 2 + 0.2 + i * (w - 0.4) / 5, 0.72, -0.17); for (const x of [-1, 1]) A(new T.Mesh(new T.CylinderGeometry(0.03, 0.02, 0.14, 5), wood), x * (w / 2 - 0.05), 0.07, 0.25); }
+    } else if (slot === 'chair') {
+      if (shape === 'rattan') { A(new T.Mesh(new T.CylinderGeometry(0.26, 0.2, 0.42, 10), mat(0xb89060)), 0, 0.21); A(new T.Mesh(new T.SphereGeometry(0.38, 10, 8, 0, Math.PI, 0, Math.PI / 2), new T.MeshStandardMaterial({ color: 0xb89060, side: T.DoubleSide, flatShading: true })), 0, 0.42, 0.02).rotation.y = Math.PI; }
+      else if (shape === 'windsor') { A(new T.Mesh(new T.BoxGeometry(0.42, 0.04, 0.4), C), 0, 0.45); for (const [x, z] of [[-0.17, -0.16], [0.17, -0.16], [-0.17, 0.16], [0.17, 0.16]]) A(new T.Mesh(new T.CylinderGeometry(0.02, 0.025, 0.45, 5), C), x, 0.22, z); for (let i = 0; i < 5; i++) A(new T.Mesh(new T.CylinderGeometry(0.01, 0.01, 0.45, 4), C), -0.16 + i * 0.08, 0.7, -0.18); A(new T.Mesh(new T.BoxGeometry(0.46, 0.04, 0.04), C), 0, 0.93, -0.18); }
+      else { const seat = shape === 'leather' ? mat(0x3a1a12, { roughness: 0.5 }) : C; A(new T.Mesh(new T.BoxGeometry(0.46, 0.1, 0.44), seat), 0, 0.48); A(new T.Mesh(new T.BoxGeometry(0.46, shape === 'leather' ? 0.62 : 0.42, 0.08), seat), 0, shape === 'leather' ? 0.84 : 0.74, -0.2); A(new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.38, 6), brass), 0, 0.24); for (let i = 0; i < 5; i++) { const a = i * Math.PI * 0.4; A(new T.Mesh(new T.BoxGeometry(0.26, 0.03, 0.04), D), Math.cos(a) * 0.13, 0.03, Math.sin(a) * 0.13).rotation.y = -a; } }
+    } else if (slot === 'rug') {
+      const geo = shape === 'round' ? new T.CircleGeometry(1.1, 28) : shape === 'runner' ? new T.PlaneGeometry(0.9, 3.2) : new T.PlaneGeometry(2.8, 1.9);
+      const m1 = A(new T.Mesh(geo, mat(new T.Color(color).multiplyScalar(0.7).getHex()))); m1.rotation.x = -Math.PI / 2; m1.receiveShadow = true;
+      const g2 = shape === 'round' ? new T.RingGeometry(0.7, 0.85, 28) : shape === 'runner' ? new T.PlaneGeometry(0.7, 3.0) : new T.PlaneGeometry(2.5, 1.6); const m2 = A(new T.Mesh(g2, C), 0, 0.002); m2.rotation.x = -Math.PI / 2; m2.receiveShadow = true;
+      if (shape === 'persian') { const m3 = A(new T.Mesh(new T.CircleGeometry(0.4, 6), mat(0xc9a96e)), 0, 0.004); m3.rotation.x = -Math.PI / 2; }
+      if (shape === 'check') for (let i = -2; i <= 2; i++) { const st = A(new T.Mesh(new T.PlaneGeometry(0.06, 1.6), mat(0x1a1612)), i * 0.5, 0.004); st.rotation.x = -Math.PI / 2; }
+    } else if (slot === 'wall1') {
+      const fr = mat(color, { metalness: color === 0xc9a96e ? 0.6 : 0.1 });
+      if (shape === 'antlers') { A(new T.Mesh(new T.CircleGeometry(0.16, 6), wood), 0, 0, 0.01); for (const x of [-1, 1]) { const a = A(new T.Mesh(new T.TorusGeometry(0.18, 0.018, 4, 8, Math.PI * 0.7), mat(0xd8c8a8)), x * 0.12, 0.12, 0.04); a.rotation.z = x > 0 ? 0 : Math.PI * 0.3; } }
+      else if (shape === 'wanted') { for (let i = 0; i < 3; i++) A(new T.Mesh(new T.PlaneGeometry(0.26, 0.34), mat(0xd8c89a)), -0.3 + i * 0.3, (i % 2) * 0.06, 0.01).rotation.z = (i - 1) * 0.08; }
+      else { A(new T.Mesh(new T.BoxGeometry(0.7, 0.52, 0.03), fr)); const c = shape === 'map' ? 0xc8b890 : shape === 'portrait' ? 0x3a3028 : 0x4a6a5a; A(new T.Mesh(new T.PlaneGeometry(0.6, 0.42), mat(c)), 0, 0, 0.02); if (shape === 'portrait') { A(new T.Mesh(new T.SphereGeometry(0.08, 8, 6), mat(0xc8a080)), 0, 0.05, 0.03); A(new T.Mesh(new T.SphereGeometry(0.13, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x1a1614)), 0, -0.2, 0.03); } if (shape === 'landscape') { A(new T.Mesh(new T.PlaneGeometry(0.6, 0.16), mat(0x2a3a5a)), 0, -0.13, 0.025); A(new T.Mesh(new T.CircleGeometry(0.05, 10), glow(0xf0e0b0)), 0.18, 0.1, 0.025); } if (shape === 'map') for (let i = 0; i < 4; i++) A(new T.Mesh(new T.PlaneGeometry(0.12, 0.08), mat(0x8a9a7a)), -0.2 + i * 0.13, (i % 2) * 0.1 - 0.05, 0.025); }
+    } else if (slot === 'wall2') {
+      if (shape === 'cuckoo') { A(new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.12), wood)); const rf = A(new T.Mesh(new T.ConeGeometry(0.25, 0.14, 4), wood), 0, 0.22); rf.rotation.y = Math.PI / 4; A(new T.Mesh(new T.CircleGeometry(0.09, 16), mat(0xf0e8d0)), 0, 0, 0.065); A(new T.Mesh(new T.CylinderGeometry(0.006, 0.006, 0.3, 4), C), -0.05, -0.32); A(new T.Mesh(new T.ConeGeometry(0.03, 0.08, 6), C), -0.05, -0.5); }
+      else if (shape === 'astro') { A(new T.Mesh(new T.TorusGeometry(0.2, 0.015, 5, 24), C)); A(new T.Mesh(new T.TorusGeometry(0.14, 0.01, 5, 24), C)).rotation.y = 0.7; A(new T.Mesh(new T.CircleGeometry(0.19, 24), mat(0x1e2a46)), 0, 0, -0.01); A(new T.Mesh(new T.SphereGeometry(0.03, 8, 6), mat(0xf0c050, { emissive: 0x403000 }))); }
+      else if (shape === 'barometer') { A(new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 0.5, 8), wood)); A(new T.Mesh(new T.CircleGeometry(0.13, 18), C), 0, -0.2, 0.04); A(new T.Mesh(new T.CircleGeometry(0.1, 18), mat(0xf0e8d0)), 0, -0.2, 0.045); }
+      else { A(new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.05, 24), C)).rotation.x = Math.PI / 2; A(new T.Mesh(new T.CircleGeometry(0.17, 24), mat(0xf0e8d0)), 0, 0, 0.03); const h = A(new T.Mesh(new T.BoxGeometry(0.012, 0.12, 0.005), mat(0x111111)), 0, 0.05, 0.035); g.userData.hand = h; }
+    } else if (slot === 'plant') {
+      A(new T.Mesh(new T.CylinderGeometry(0.17, 0.12, 0.28, 10), C), 0, 0.14); const L = mat(0x3a6a3a), L2 = mat(0x2a5a34);
+      if (shape === 'cactus') { A(new T.Mesh(new T.CylinderGeometry(0.07, 0.08, 0.6, 8), L2), 0, 0.58); A(new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 0.22, 6), L2), 0.1, 0.62).rotation.z = -0.4; }
+      else if (shape === 'branches') { for (let i = 0; i < 5; i++) { const b = A(new T.Mesh(new T.CylinderGeometry(0.008, 0.012, 0.8, 4), wood), Math.cos(i) * 0.04, 0.65, Math.sin(i) * 0.04); b.rotation.z = (i - 2) * 0.18; } }
+      else if (shape === 'fern') { for (let i = 0; i < 9; i++) { const f = A(new T.Mesh(new T.ConeGeometry(0.05, 0.5, 4), L), Math.cos(i * 0.7) * 0.15, 0.36, Math.sin(i * 0.7) * 0.15); f.rotation.set(Math.sin(i * 0.7) * 1.4, 0, -Math.cos(i * 0.7) * 1.4); } }
+      else if (shape === 'palm') { A(new T.Mesh(new T.CylinderGeometry(0.025, 0.035, 0.9, 5), wood), 0, 0.7); for (let i = 0; i < 7; i++) { const f = A(new T.Mesh(new T.ConeGeometry(0.06, 0.6, 4), L), Math.cos(i * 0.9) * 0.22, 1.12, Math.sin(i * 0.9) * 0.22); f.rotation.set(Math.sin(i * 0.9) * 1.9, 0, -Math.cos(i * 0.9) * 1.9); } }
+      else { for (let i = 0; i < 6; i++) { const lf = A(new T.Mesh(new T.CircleGeometry(0.17, 7), new T.MeshStandardMaterial({ color: 0x2e6a3e, side: T.DoubleSide, flatShading: true })), Math.cos(i) * 0.16, 0.5 + (i % 3) * 0.14, Math.sin(i) * 0.16); lf.rotation.set(-0.8 + Math.sin(i), i, 0); } }
+    } else if (slot === 'curio') {
+      if (shape === 'gramophone') { A(new T.Mesh(new T.BoxGeometry(0.5, 0.7, 0.4), wood), 0, 0.35); A(new T.Mesh(new T.BoxGeometry(0.42, 0.1, 0.36), mat(0x3a2418)), 0, 0.75); A(new T.Mesh(new T.CylinderGeometry(0.15, 0.15, 0.01, 16), mat(0x111111)), 0, 0.81); const horn = A(new T.Mesh(new T.ConeGeometry(0.28, 0.5, 14, 1, true), new T.MeshStandardMaterial({ color, side: T.DoubleSide, metalness: 0.6, roughness: 0.3, flatShading: true })), 0.12, 1.12, -0.05); horn.rotation.z = -0.9; }
+      else if (shape === 'globe') { A(new T.Mesh(new T.CylinderGeometry(0.04, 0.2, 0.7, 6), wood), 0, 0.35); A(new T.Mesh(new T.TorusGeometry(0.3, 0.015, 4, 24), C), 0, 1.0).rotation.y = Math.PI / 2; const gl = A(new T.Mesh(new T.SphereGeometry(0.27, 14, 10), mat(0x3a6a7a)), 0, 1.0); g.userData.globe = gl; }
+      else if (shape === 'armor') { const st = mat(0xa8acb4, { metalness: 0.8, roughness: 0.3 }); A(new T.Mesh(new T.CylinderGeometry(0.2, 0.17, 0.6, 8), st), 0, 1.05); A(new T.Mesh(new T.SphereGeometry(0.14, 10, 8), st), 0, 1.5); for (const x of [-0.1, 0.1]) A(new T.Mesh(new T.CylinderGeometry(0.06, 0.05, 0.75, 6), st), x, 0.38); for (const x of [-0.26, 0.26]) A(new T.Mesh(new T.CylinderGeometry(0.05, 0.045, 0.55, 6), st), x, 1.05); A(new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 0.06, 10), C), 0, 0.03); A(new T.Mesh(new T.BoxGeometry(0.03, 1.3, 0.03), st), 0.34, 0.85); }
+      else if (shape === 'safe') { A(new T.Mesh(new T.BoxGeometry(0.6, 0.7, 0.55), mat(0x2a3a34, { metalness: 0.5 })), 0, 0.35); A(new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 0.03, 14), C), 0, 0.4, 0.29).rotation.x = Math.PI / 2; A(new T.Mesh(new T.BoxGeometry(0.04, 0.12, 0.03), C), 0.2, 0.4, 0.29); }
+      else { A(new T.Mesh(new T.BoxGeometry(0.42, 1.9, 0.3), wood), 0, 0.95); A(new T.Mesh(new T.CylinderGeometry(0.15, 0.15, 0.02, 20), mat(0xf0e8d0)), 0, 1.6, 0.16).rotation.x = Math.PI / 2; const pd = A(new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 0.02, 12), C), 0, 0.9, 0.16); pd.rotation.x = Math.PI / 2; g.userData.pend = pd; }
+    } else if (slot === 'desk') {
+      if (shape === 'quill') { A(new T.Mesh(new T.CylinderGeometry(0.035, 0.04, 0.06, 8), mat(0x1a1a2a)), 0, 0.03); const q = A(new T.Mesh(new T.ConeGeometry(0.02, 0.24, 4), mat(0xf0f0f0)), 0.02, 0.14); q.rotation.z = -0.4; }
+      else if (shape === 'lens') { A(new T.Mesh(new T.CylinderGeometry(0.05, 0.06, 0.02, 10), C), 0, 0.01); A(new T.Mesh(new T.CylinderGeometry(0.008, 0.008, 0.16, 5), C), 0, 0.09); A(new T.Mesh(new T.TorusGeometry(0.06, 0.01, 5, 14), C), 0, 0.22); }
+      else if (shape === 'skull') { A(new T.Mesh(new T.SphereGeometry(0.07, 10, 8), mat(0xe8e0c8)), 0, 0.08); A(new T.Mesh(new T.BoxGeometry(0.08, 0.05, 0.07), mat(0xe8e0c8)), 0, 0.03, 0.02); for (const x of [-0.025, 0.025]) A(new T.Mesh(new T.SphereGeometry(0.018, 5, 4), mat(0x111111)), x, 0.08, 0.06); }
+      else if (shape === 'candle') { A(new T.Mesh(new T.CylinderGeometry(0.05, 0.06, 0.02, 10), C), 0, 0.01); A(new T.Mesh(new T.CylinderGeometry(0.01, 0.01, 0.2, 5), C), 0, 0.11); for (const x of [-0.09, 0, 0.09]) { A(new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.09, 6), mat(0xf0e8d0)), x, 0.26); A(new T.Mesh(new T.SphereGeometry(0.012, 5, 4), glow(0xffc060)), x, 0.32); } A(new T.Mesh(new T.BoxGeometry(0.2, 0.01, 0.01), C), 0, 0.21); }
+      else { A(new T.Mesh(new T.BoxGeometry(0.22, 0.06, 0.14), wood), 0, 0.03); A(new T.Mesh(new T.BoxGeometry(0.2, 0.005, 0.12), C), 0, 0.062); }
+    }
+    return g;
+  }
+  // 战利品（放在陈列柜里），稀有度越高越亮
+  function trophyMesh(shape, color, r) {
+    const g = new T.Group(); const C = mat(color, { metalness: 0.5, roughness: 0.4, emissive: r >= 2 ? color : 0x000000, emissiveIntensity: r >= 3 ? 0.35 : r >= 2 ? 0.18 : 0 });
+    const A = (o, x = 0, y = 0, z = 0) => { o.position.set(x, y, z); g.add(o); return o; };
+    if (shape === 'bowl') A(new T.Mesh(new T.SphereGeometry(0.1, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), C), 0, 0.1);
+    else if (shape === 'spoon') { A(new T.Mesh(new T.SphereGeometry(0.05, 8, 5), C), 0, 0.05); A(new T.Mesh(new T.CylinderGeometry(0.008, 0.008, 0.2, 5), C), 0.06, 0.12).rotation.z = -0.6; }
+    else if (shape === 'turtle') { A(new T.Mesh(new T.SphereGeometry(0.09, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), C)); A(new T.Mesh(new T.SphereGeometry(0.035, 6, 5), C), 0.1, 0.02); }
+    else if (shape === 'bottle') { A(new T.Mesh(new T.CylinderGeometry(0.04, 0.05, 0.16, 8), new T.MeshStandardMaterial({ color, transparent: true, opacity: 0.6 })), 0, 0.08); A(new T.Mesh(new T.BoxGeometry(0.03, 0.06, 0.005), mat(0xe8dcc0)), 0, 0.08); }
+    else if (shape === 'idol') { A(new T.Mesh(new T.CylinderGeometry(0.05, 0.07, 0.18, 6), C), 0, 0.09); A(new T.Mesh(new T.SphereGeometry(0.06, 6, 5), C), 0, 0.22); for (let i = 0; i < 4; i++) A(new T.Mesh(new T.ConeGeometry(0.012, 0.08, 4), C), Math.cos(i * 1.6) * 0.03, 0.17, 0.05).rotation.x = Math.PI; }
+    else if (shape === 'tablet') { A(new T.Mesh(new T.BoxGeometry(0.16, 0.22, 0.03), C), 0, 0.11); A(new T.Mesh(new T.TorusGeometry(0.04, 0.006, 4, 5), mat(0x9fe0a0, { emissive: 0x2a5a2a })), 0, 0.12, 0.02); }
+    else if (shape === 'mask') { A(new T.Mesh(new T.SphereGeometry(0.09, 10, 8, 0, Math.PI, 0, Math.PI), new T.MeshStandardMaterial({ color, side: T.DoubleSide })), 0, 0.12); for (const x of [-0.035, 0.035]) A(new T.Mesh(new T.CircleGeometry(0.018, 6), mat(0x111111)), x, 0.14, 0.09); }
+    else if (shape === 'orb') { A(new T.Mesh(new T.IcosahedronGeometry(0.08, 0), new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.8, flatShading: true })), 0, 0.1); }
+    else if (shape === 'dagger') { A(new T.Mesh(new T.BoxGeometry(0.02, 0.18, 0.005), mat(0xd0d4dc, { metalness: 0.8 })), 0, 0.15); A(new T.Mesh(new T.BoxGeometry(0.08, 0.015, 0.02), C), 0, 0.06); A(new T.Mesh(new T.CylinderGeometry(0.1, 0.1, 0.3, 10, 1, true), new T.MeshStandardMaterial({ color: 0xcfe0ff, transparent: true, opacity: 0.18 })), 0, 0.15); }
+    else if (shape === 'watch') { A(new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 0.02, 16), C), 0, 0.07).rotation.x = Math.PI / 2; A(new T.Mesh(new T.CircleGeometry(0.05, 16), mat(0xf0e8d0)), 0, 0.07, 0.011); }
+    else if (shape === 'letter') { A(new T.Mesh(new T.BoxGeometry(0.18, 0.12, 0.01), mat(0xe8dcc0)), 0, 0.07).rotation.x = -0.3; A(new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 0.01, 10), C), 0, 0.07, 0.02).rotation.x = Math.PI / 2 - 0.3; }
+    else if (shape === 'bell') { A(new T.Mesh(new T.CylinderGeometry(0.04, 0.1, 0.14, 12, 1, true), new T.MeshStandardMaterial({ color, side: T.DoubleSide, metalness: 0.6 })), 0, 0.09); A(new T.Mesh(new T.SphereGeometry(0.04, 8, 5), C), 0, 0.17); }
+    else if (shape === 'horn') { const h = A(new T.Mesh(new T.ConeGeometry(0.035, 0.24, 6), C), 0, 0.12); h.rotation.z = 0.4; }
+    else if (shape === 'seal') { A(new T.Mesh(new T.CylinderGeometry(0.05, 0.06, 0.05, 10), C), 0, 0.025); A(new T.Mesh(new T.CylinderGeometry(0.015, 0.02, 0.1, 6), wood()), 0, 0.1); }
+    else { A(new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 0.09, 8), C), 0, 0.05); A(new T.Mesh(new T.SphereGeometry(0.02, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), C), 0, 0.095); }
+    if (r >= 2) { const l = new T.PointLight(r >= 3 ? 0xffd080 : 0xb090ff, 0.5, 1.2); l.position.y = 0.2; g.add(l); }
+    return g;
+    function wood() { return mat(0x4a3020); }
+  }
+
   // —— 事务所：按等级换装。0 破旧小屋 → 1 像样的办公室 → 2 体面的事务所 → 3 豪华
   let room = null, flick = [], rain = null, RN = 0, fire = null;
-  function buildRoom(level, fac, plaque) {
+  function buildRoom(level, fac, plaque, decor, trophies) {
+    decor = decor || {}; trophies = trophies || [];
     if (room) scene.remove(room);
     room = new T.Group(); scene.add(room); flick = []; rain = null; fire = null;
     const tier = level <= 2 ? 0 : level <= 4 ? 1 : level <= 6 ? 2 : 3;
@@ -169,7 +280,7 @@
     const fm = mat(tier === 3 ? 0x1a120c : 0x2a1d14);
     win.add(mesh(new T.BoxGeometry(ww + 0.1, 0.06, 0.06), fm, 0, wh / 2, 0.02)); win.add(mesh(new T.BoxGeometry(ww + 0.1, 0.06, 0.06), fm, 0, -wh / 2, 0.02)); win.add(mesh(new T.BoxGeometry(0.06, wh + 0.1, 0.06), fm, -ww / 2, 0, 0.02)); win.add(mesh(new T.BoxGeometry(0.06, wh + 0.1, 0.06), fm, ww / 2, 0, 0.02)); win.add(mesh(new T.BoxGeometry(0.04, wh, 0.04), fm, 0, 0, 0.02)); win.add(mesh(new T.BoxGeometry(ww, 0.04, 0.04), fm, 0, 0, 0.02));
     if (tier === 0) win.add(new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(-0.3, 0.35, 0.03), new T.Vector3(-0.15, 0.2, 0.03), new T.Vector3(-0.2, 0.05, 0.03), new T.Vector3(-0.05, -0.1, 0.03)]), new T.LineBasicMaterial({ color: 0xc8d4e8 }))); // 裂纹
-    if (tier === 3) for (const sx of [-1, 1]) { const c = mesh(new T.BoxGeometry(0.35, wh + 0.5, 0.06), mat(0x5a1a1e), sx * (ww / 2 + 0.2), -0.1, 0.08); win.add(c); }
+    if (tier === 3 && !decor.curtain) for (const sx of [-1, 1]) { const c = mesh(new T.BoxGeometry(0.35, wh + 0.5, 0.06), mat(0x5a1a1e), sx * (ww / 2 + 0.2), -0.1, 0.08); win.add(c); }
     const rg = new T.BufferGeometry(); RN = Math.round(140 * ww * wh / 2); const rp = new Float32Array(RN * 6);
     for (let i = 0; i < RN; i++) { const x = (Math.random() - 0.5) * ww * 0.96, y = (Math.random() - 0.5) * wh * 0.96; rp.set([x, y, 0.005, x - 0.01, y - 0.07, 0.005], i * 6); }
     rg.setAttribute('position', new T.BufferAttribute(rp, 3)); rain = new T.LineSegments(rg, new T.LineBasicMaterial({ color: 0x9fb4d8, transparent: true, opacity: 0.45 })); rain.userData.h = wh; win.add(rain);
@@ -198,13 +309,11 @@
       desk.add(mesh(new T.BoxGeometry(tier === 3 ? 1.9 : 1.6, 0.06, 0.8), mat(tier === 3 ? 0x3a1f12 : 0x4a3020), 0, 0.78, 0));
       for (const [x, z] of [[-0.75, -0.35], [0.75, -0.35], [-0.75, 0.35], [0.75, 0.35]]) desk.add(mesh(new T.BoxGeometry(0.06, 0.78, 0.06), mat(0x3a2418), x, 0.39, z));
       desk.add(mesh(new T.BoxGeometry(0.5, 0.7, 0.7), mat(0x3a2418), -0.5, 0.39, 0));
-      desk.add(mesh(new T.CylinderGeometry(0.07, 0.09, 0.03, 10), mat(0x2a4a3a, { metalness: 0.4 }), 0.2, 0.82, 0.3));
-      desk.add(mesh(new T.CylinderGeometry(0.012, 0.012, 0.4, 5), mat(0xb89a5a, { metalness: 0.6 }), 0.2, 1.02, 0.3));
-      desk.add(mesh(new T.ConeGeometry(0.13, 0.12, 10, 1, true), mat(0x2a6a4a, { side: T.DoubleSide, emissive: 0x332200, emissiveIntensity: 0.4 }), 0.2, 1.25, 0.3));
+      if (!decor.lamp) { desk.add(mesh(new T.CylinderGeometry(0.07, 0.09, 0.03, 10), mat(0x2a4a3a, { metalness: 0.4 }), 0.2, 0.82, 0.3)); desk.add(mesh(new T.CylinderGeometry(0.012, 0.012, 0.4, 5), mat(0xb89a5a, { metalness: 0.6 }), 0.2, 1.02, 0.3)); }
+      if (!decor.lamp) desk.add(mesh(new T.ConeGeometry(0.13, 0.12, 10, 1, true), mat(0x2a6a4a, { side: T.DoubleSide, emissive: 0x332200, emissiveIntensity: 0.4 }), 0.2, 1.25, 0.3));
       light(0xffc27a, 1.55, 7, 0.9, 1.55, -0.6, true, 0.04);
       for (let i = 0; i < 4; i++) desk.add(mesh(new T.BoxGeometry(0.28, 0.008, 0.36), mat(0xe2d8c0), -0.2 + i * 0.03, 0.815 + i * 0.008, -0.05 + i * 0.02).rotateY(i * 0.15));
-      desk.add(mesh(new T.BoxGeometry(0.4, 0.4, 0.4), mat(0x2a1a10), 0.1, 0.45, 0.65)); // 椅子
-      desk.add(mesh(new T.BoxGeometry(0.4, 0.5, 0.06), mat(0x2a1a10), 0.1, 0.9, 0.85));
+      if (!decor.chair) { desk.add(mesh(new T.BoxGeometry(0.4, 0.4, 0.4), mat(0x2a1a10), 0.1, 0.45, 0.65)); desk.add(mesh(new T.BoxGeometry(0.4, 0.5, 0.06), mat(0x2a1a10), 0.1, 0.9, 0.85)); } // 椅子
     }
     if (tier >= 2) desk.add(mesh(new T.BoxGeometry(0.24, 0.12, 0.16), mat(0x1a1a1a), 0.55, 0.87, -0.15)); // 打字机
     if (tier === 3) { desk.add(mesh(new T.SphereGeometry(0.12, 12, 10), mat(0x3a5a6a), -0.55, 0.98, -0.15)); desk.add(mesh(new T.CylinderGeometry(0.02, 0.06, 0.12, 6), mat(0xc9a96e, { metalness: 0.7 }), -0.55, 0.85, -0.15)); }
@@ -216,8 +325,8 @@
       for (let k = 0; k < rows; k++) { let x = -0.55; const rr = rng('shelf' + k); const fill = tier === 1 ? 0.2 : 0.55; while (x < fill) { const w = 0.05 + rr() * 0.07, h = 0.3 + rr() * 0.16; sh.add(mesh(new T.BoxGeometry(w, h, 0.28), mat(pick(rr, [0x6b2a22, 0x2a3a52, 0x3e4a2a, 0x8a6a3a, 0x4a3a5a, 0x5a4a3a])), x + w / 2, 0.3 + k * 0.55 + h / 2, 0.06)); x += w + 0.01; } }
     }
     if (tier >= 1) { const rack = new T.Group(); rack.position.set(-2.6, 0, -1.3); add(rack); rack.add(mesh(new T.CylinderGeometry(0.025, 0.025, 1.8, 6), mat(0x2a1d14), 0, 0.9, 0)); rack.add(mesh(new T.CylinderGeometry(0.22, 0.25, 0.04, 8), mat(0x2a1d14), 0, 0.02, 0)); rack.add(mesh(new T.CylinderGeometry(0.2, 0.2, 0.02, 12), mat(0x2a2420), 0, 1.75, 0)); rack.add(mesh(new T.CylinderGeometry(0.1, 0.12, 0.12, 10), mat(0x2a2420), 0, 1.82, 0)); }
-    if (tier >= 2) { const rug = add(mesh(new T.PlaneGeometry(3.2, 2), mat(tier === 3 ? 0x2a0e0e : 0x2e1c18))); rug.rotation.x = -Math.PI / 2; rug.position.set(0.2, 0.004, 0.2); rug.receiveShadow = true; const b = add(mesh(new T.PlaneGeometry(2.9, 1.7), mat(tier === 3 ? 0x3e1616 : 0x3a261c))); b.rotation.x = -Math.PI / 2; b.position.set(0.2, 0.006, 0.2); b.receiveShadow = true; }
-    if (tier >= 2) { add(mesh(new T.CylinderGeometry(0.16, 0.12, 0.3, 8), mat(0x6a4a3a), -2.9, 0.15, -0.5)); for (let i = 0; i < 6; i++) add(mesh(new T.ConeGeometry(0.08, 0.5, 5), mat(0x3a5a2a), -2.9 + Math.cos(i) * 0.08, 0.5, -0.5 + Math.sin(i) * 0.08).rotateZ(Math.cos(i) * 0.4)); }
+    if (tier >= 2 && !decor.rug) { const rug = add(mesh(new T.PlaneGeometry(3.2, 2), mat(tier === 3 ? 0x2a0e0e : 0x2e1c18))); rug.rotation.x = -Math.PI / 2; rug.position.set(0.2, 0.004, 0.2); rug.receiveShadow = true; const b = add(mesh(new T.PlaneGeometry(2.9, 1.7), mat(tier === 3 ? 0x3e1616 : 0x3a261c))); b.rotation.x = -Math.PI / 2; b.position.set(0.2, 0.006, 0.2); b.receiveShadow = true; }
+    if (tier >= 2 && !decor.plant) { add(mesh(new T.CylinderGeometry(0.16, 0.12, 0.3, 8), mat(0x6a4a3a), -2.9, 0.15, -0.5)); for (let i = 0; i < 6; i++) add(mesh(new T.ConeGeometry(0.08, 0.5, 5), mat(0x3a5a2a), -2.9 + Math.cos(i) * 0.08, 0.5, -0.5 + Math.sin(i) * 0.08).rotateZ(Math.cos(i) * 0.4)); }
     if (tier === 3) {
       // 吊灯
       add(mesh(new T.CylinderGeometry(0.006, 0.006, 0.6, 3), mat(0x111111), 0, 3.6, -0.2));
@@ -225,15 +334,32 @@
       for (let i = 0; i < 6; i++) ch.add(mesh(new T.SphereGeometry(0.035, 6, 5), new T.MeshBasicMaterial({ color: 0xffe6b0 }), Math.cos(i) * 0.3, 0.04, Math.sin(i) * 0.3));
       light(0xffdcaa, 0.9, 9, 0, 3.1, -0.2, false, 0.01);
       // 皮沙发
-      const so = new T.Group(); so.position.set(-3.3, 0, 0.2); so.rotation.y = 1.15; add(so);
-      so.add(mesh(new T.BoxGeometry(1.4, 0.35, 0.6), mat(0x5a2a1a, { roughness: 0.5 }), 0, 0.3, 0)); so.add(mesh(new T.BoxGeometry(1.4, 0.45, 0.15), mat(0x5a2a1a, { roughness: 0.5 }), 0, 0.6, -0.26)); for (const sx of [-1, 1]) so.add(mesh(new T.BoxGeometry(0.15, 0.4, 0.6), mat(0x5a2a1a, { roughness: 0.5 }), sx * 0.72, 0.45, 0));
+      if (!decor.sofa) { const so = new T.Group(); so.position.set(-3.3, 0, 0.2); so.rotation.y = 1.15; add(so);
+      so.add(mesh(new T.BoxGeometry(1.4, 0.35, 0.6), mat(0x5a2a1a, { roughness: 0.5 }), 0, 0.3, 0)); so.add(mesh(new T.BoxGeometry(1.4, 0.45, 0.15), mat(0x5a2a1a, { roughness: 0.5 }), 0, 0.6, -0.26)); for (const sx of [-1, 1]) so.add(mesh(new T.BoxGeometry(0.15, 0.4, 0.6), mat(0x5a2a1a, { roughness: 0.5 }), sx * 0.72, 0.45, 0)); }
       // 壁炉
       const fp = new T.Group(); fp.position.set(3.35, 0, -0.9); fp.rotation.y = -1.1; add(fp);
       fp.add(mesh(new T.BoxGeometry(1.3, 1.1, 0.4), mat(0x5a5048), 0, 0.55, 0)); fp.add(mesh(new T.BoxGeometry(0.7, 0.55, 0.42), mat(0x0e0a08), 0, 0.38, 0.01)); fp.add(mesh(new T.BoxGeometry(1.5, 0.08, 0.5), mat(0x3a2418), 0, 1.12, 0));
       fire = mesh(new T.ConeGeometry(0.15, 0.3, 6), new T.MeshBasicMaterial({ color: 0xff8a3a }), 0, 0.28, 0.1); fp.add(fire);
       light(0xff8a3a, 1.1, 4, 3.0, 0.5, -0.7, false, 0.3);
       // 画
-      for (const [x, c] of [[-0.7, 0x4a5a3a], [1.2, 0x3a3a5a]]) { add(mesh(new T.BoxGeometry(0.55, 0.42, 0.03), mat(0xc9a96e, { metalness: 0.7, roughness: 0.3 }), x, 3.05, -2.16)); add(mesh(new T.PlaneGeometry(0.46, 0.33), mat(c), x, 3.05, -2.14)); }
+      if (!decor.wall1) for (const [x, c] of [[-0.7, 0x4a5a3a], [1.2, 0x3a3a5a]]) { add(mesh(new T.BoxGeometry(0.55, 0.42, 0.03), mat(0xc9a96e, { metalness: 0.7, roughness: 0.3 }), x, 3.05, -2.16)); add(mesh(new T.PlaneGeometry(0.46, 0.33), mat(c), x, 3.05, -2.14)); }
+    }
+    // 玩家摆的家具
+    const deskTop = tier === 0 ? 0.6 : 0.81;
+    const AN = { lamp: [0.9, deskTop, -0.6, 0], desk: [0.35, deskTop, -1.0, 0.3], chair: [0.8, 0, -0.2, Math.PI], sofa: [-3.2, 0, 0.3, 1.15], rug: [0.2, 0.006, 0.2, 0], wall1: [1.45, 2.5, -2.13, 0], wall2: [-0.45, 2.85, -2.13, 0], plant: [-2.9, 0, -0.5, 0], curio: [2.95, 0, -0.2, -0.6] };
+    for (const [slot, it] of Object.entries(decor)) {
+      if (!it) continue;
+      if (slot === 'curtain') { for (const sx of [-1, 1]) { const c = it.shape === 'blinds' ? mesh(new T.BoxGeometry(ww, wh * 0.45, 0.03), mat(it.color), 0, wh * 0.27, 0.06) : mesh(new T.BoxGeometry(0.35, wh + 0.5, 0.05), it.shape === 'lace' ? new T.MeshStandardMaterial({ color: 0xf0ead8, transparent: true, opacity: 0.7 }) : mat(it.color), sx * (ww / 2 + 0.2), -0.1, 0.08); win.add(c); if (it.shape === 'blinds') break; } win.add(mesh(new T.CylinderGeometry(0.02, 0.02, ww + 0.9, 6), mat(0xb89a5a, { metalness: 0.6 }), 0, wh / 2 + 0.15, 0.1).rotateZ(Math.PI / 2)); continue; }
+      const a = AN[slot]; if (!a) continue; const o = decorMesh(slot, it.shape, it.color); o.position.set(a[0], a[1], a[2]); o.rotation.y = a[3]; add(o);
+      if (slot === 'lamp') light(0xffc27a, 1.5, 7, 0.9, deskTop + 0.4, -0.55, true, 0.04);
+    }
+    if (decor.lamp && tier === 0) flick.forEach((f) => { f.base *= 0.6; });
+    // 战利品陈列柜
+    if (trophies.length) {
+      const cab = new T.Group(); cab.position.set(-2.85, 0, -1.8); cab.rotation.y = 0.25; add(cab);
+      cab.add(mesh(new T.BoxGeometry(0.7, 1.7, 0.42), mat(0x2a1a10), 0, 0.85, -0.02));
+      cab.add(mesh(new T.BoxGeometry(0.62, 1.55, 0.01), new T.MeshStandardMaterial({ color: 0xcfe0ff, transparent: true, opacity: 0.12 }), 0, 0.88, 0.2));
+      for (let i = 0; i < 3; i++) { cab.add(mesh(new T.BoxGeometry(0.62, 0.02, 0.36), mat(0x3a2418), 0, 0.35 + i * 0.48, 0)); const t = trophies[i]; if (t) { const o = trophyMesh(t.shape, t.color, t.r || 0); o.position.set(0, 0.36 + i * 0.48, 0.02); o.scale.setScalar(1.3); cab.add(o); } }
     }
     // 杯赛冠军牌匾：挂在案件板上方
     if (plaque) {
@@ -314,6 +440,7 @@
       if (fire) fire.scale.set(1 + Math.sin(t * 9) * 0.1, 1 + Math.sin(t * 7) * 0.2, 1);
       for (const p of people) { const u = p.userData; u.hop *= 0.88; p.position.y = u.hop; u.body.position.y = Math.sin(t * 1.6 + u.phase) * 0.008; u.head.rotation.y = Math.sin(t * 0.4 + u.phase) * 0.35; u.head.rotation.x = Math.sin(t * 0.7 + u.phase) * 0.05; }
     }
+    for (const p of people) { const fx = p.userData.fx; if (!fx) continue; fx.ring.scale.setScalar(1 + Math.sin(t * 3) * 0.08); fx.sparks.forEach((sp, i) => { const a = t * 1.6 + i * 1.05; sp.position.set(Math.cos(a) * 0.38, 0.35 + ((t * 0.5 + i * 0.27) % 1.3), Math.sin(a) * 0.38); }); }
     renderer.render(scene, cam);
   }
   frame();
@@ -331,7 +458,7 @@
   });
   addEventListener('message', (e) => {
     const m = e.data || {}; if (e.origin !== location.origin) return;
-    if (m.type === 'room' && !PET) buildRoom(m.level || 1, m.fac || {}, m.plaque || null);
+    if (m.type === 'room' && !PET) buildRoom(m.level || 1, m.fac || {}, m.plaque || null, m.decor || {}, m.trophies || []);
     if (m.type === 'pause') paused = !!m.on;
     if (m.type === 'drag') { drag.on = !!m.on; drag.vx = Number(m.vx) || 0; }
     if (m.type === 'land') { drag.squash = Math.min(1, (Number(m.v) || 0) / 1400); }
@@ -343,7 +470,7 @@
   });
   try { parent.postMessage({ type: 'ready' }, location.origin); } catch (e) { }
   // 单独打开（调试）：?demo=1&lv=5 放几个随机侦探
-  if (/demo=1/.test(location.search)) { const lv = Number((location.search.match(/lv=(\d+)/) || [])[1] || 1); if (!PET) buildRoom(lv, { archive: lv > 4 ? 2 : 0, gym: lv > 6 ? 1 : 0, office: lv > 3 ? 1 : 0 }); const ds = ['a', 'b', 'c', 'd', 'e', 'f'].map((x, i) => ({ id: 'demo' + x + i, school: ['rookie', 'logic', 'insight', 'occult', 'action', 'logic'][i] })); setDets(PET ? ds.slice(1, 2) : ds); }
+  if (/demo=1/.test(location.search)) { const lv = Number((location.search.match(/lv=(\d+)/) || [])[1] || 1); if (!PET) buildRoom(lv, { archive: lv > 4 ? 2 : 0, gym: lv > 6 ? 1 : 0, office: lv > 3 ? 1 : 0 }, lv > 6 ? '雾港最强侦探社' : null, /deco=1/.test(location.search) ? { lamp: { shape: 'tiffany', color: 0xb8782a }, sofa: { shape: 'chester', color: 0x6a1e24 }, rug: { shape: 'persian', color: 0x1e2a46 }, wall1: { shape: 'portrait', color: 0xc9a96e }, wall2: { shape: 'cuckoo', color: 0xb89a5a }, plant: { shape: 'palm', color: 0x9a5a3a }, curio: { shape: 'gramophone', color: 0xb89a5a }, curtain: { shape: 'velvet', color: 0x24402e }, desk: { shape: 'skull', color: 0xb89a5a }, chair: { shape: 'leather', color: 0x5a3a24 } } : {}, /deco=1/.test(location.search) ? [{ shape: 'idol', color: 0x3a5a4a, r: 3 }, { shape: 'dagger', color: 0xb8bcc4, r: 1 }, { shape: 'bell', color: 0xb8782a, r: 2 }] : []); const ds = ['a', 'b', 'c', 'd', 'e', 'f'].map((x, i) => ({ id: 'demo' + x + i, school: ['rookie', 'logic', 'insight', 'occult', 'action', 'logic'][i], gear: i === 1 ? { hat: { type: 'deerstalker', color: 0x8a6a45, r: 3 }, coat: { type: 'cape', color: 0x3a3d44, r: 2 }, acc: { type: 'pipe', r: 1 } } : i === 3 ? { hat: { type: 'bowler', color: 0x1f2a2a, r: 2 }, acc: { type: 'cane', r: 2 } } : undefined })); setDets(PET ? ds.slice(1, 2) : ds); }
 })();
 </script>
 </body></html>

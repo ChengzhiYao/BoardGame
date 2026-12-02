@@ -35,8 +35,6 @@ export async function scanCredits(admin: any, userId: string, credited: Set<stri
       const st = soup[r.id];
       if (st === 'solved' && said >= MIN_MSGS.soup) out.push({ key: `r:${r.id}`, school, q: (said <= 8 ? 1.4 : said <= 20 ? 1.1 : 0.9) + (r.daily_day ? 0.2 : 0), at, mode: 'soup', room: r.id, title: nameOf(r), solvedSoup: true });
       else if (st === 'revealed' && said >= 5) out.push({ key: `r:${r.id}`, school, q: 0.5, at, mode: 'soup', room: r.id });
-    } else if (r.mode === 'dnd') {
-      if (r.game_state === 'ended' && said >= MIN_MSGS.dnd) out.push({ key: `r:${r.id}`, school, q: 1, at, mode: 'dnd', room: r.id, title: nameOf(r) });
     } else if (endAt[r.id] && said >= (MIN_MSGS[r.mode] || 3)) {
       out.push({ key: `r:${r.id}`, school, q: r.mode === 'coc' ? 1.2 : 1, at: endAt[r.id], mode: r.mode, room: r.id, title: nameOf(r) });
     }

@@ -12,7 +12,7 @@ export async function scanCredits(admin: any, userId: string, credited: Set<stri
   const mine = (ps || []).filter((p: any) => !credited.has(`r:${p.room_id}`));
   if (!mine.length) return [];
   const roomIds = Array.from(new Set(mine.map((p: any) => p.room_id)));
-  const { data: rs } = await admin.from('rooms').select('id, mode, game_state, created_at, last_active, daily_day').in('id', roomIds).in('mode', Object.keys(MODE_SCHOOL));
+  const { data: rs } = await admin.from('rooms').select('id, name, mode, game_state, created_at, last_active, daily_day').in('id', roomIds).in('mode', Object.keys(MODE_SCHOOL));
   const rooms = rs || [];
   if (!rooms.length) return [];
   const ids = rooms.map((r: any) => r.id);
@@ -20,24 +20,25 @@ export async function scanCredits(admin: any, userId: string, credited: Set<stri
   const [{ data: said }, { data: ends }, { data: pz }] = await Promise.all([
     admin.from('messages').select('room_id').in('room_id', ids).in('sender_player_id', pids).eq('sender_type', 'player').limit(8000),
     admin.from('messages').select('room_id, payload, created_at').in('room_id', ids).in('payload->>type', ['ending', 'jbs_reveal', 'botc_reveal']).limit(500),
-    admin.from('soup_puzzles').select('room_id, status').in('room_id', ids),
+    admin.from('soup_puzzles').select('room_id, status, title').in('room_id', ids),
   ]);
   const n: Record<string, number> = {}; (said || []).forEach((m: any) => { n[m.room_id] = (n[m.room_id] || 0) + 1; });
   const endAt: Record<string, string> = {}; (ends || []).forEach((m: any) => { const r = rooms.find((x: any) => x.id === m.room_id); if (r && (END[r.mode] || []).includes(m.payload?.type)) endAt[m.room_id] = m.created_at; });
-  const soup: Record<string, string> = {}; (pz || []).forEach((p: any) => { soup[p.room_id] = p.status; });
+  const soup: Record<string, string> = {}; const ptitle: Record<string, string> = {}; (pz || []).forEach((p: any) => { soup[p.room_id] = p.status; ptitle[p.room_id] = p.title; });
 
   const out: Credit[] = [];
+  const nameOf = (r: any) => String(ptitle[r.id] || r.name || '').replace(/(的|'s)?\s*(海龟汤|跑团|剧本杀|房间|Room|Soup|Game)$/i, '').trim().slice(0, 30);
   for (const r of rooms) {
     const said = n[r.id] || 0; const school = MODE_SCHOOL[r.mode];
     const at = String(r.last_active || r.created_at);
     if (r.mode === 'soup') {
       const st = soup[r.id];
-      if (st === 'solved' && said >= MIN_MSGS.soup) out.push({ key: `r:${r.id}`, school, q: (said <= 8 ? 1.4 : said <= 20 ? 1.1 : 0.9) + (r.daily_day ? 0.2 : 0), at, mode: 'soup', room: r.id, solvedSoup: true });
+      if (st === 'solved' && said >= MIN_MSGS.soup) out.push({ key: `r:${r.id}`, school, q: (said <= 8 ? 1.4 : said <= 20 ? 1.1 : 0.9) + (r.daily_day ? 0.2 : 0), at, mode: 'soup', room: r.id, title: nameOf(r), solvedSoup: true });
       else if (st === 'revealed' && said >= 5) out.push({ key: `r:${r.id}`, school, q: 0.5, at, mode: 'soup', room: r.id });
     } else if (r.mode === 'dnd') {
-      if (r.game_state === 'ended' && said >= MIN_MSGS.dnd) out.push({ key: `r:${r.id}`, school, q: 1, at, mode: 'dnd', room: r.id });
+      if (r.game_state === 'ended' && said >= MIN_MSGS.dnd) out.push({ key: `r:${r.id}`, school, q: 1, at, mode: 'dnd', room: r.id, title: nameOf(r) });
     } else if (endAt[r.id] && said >= (MIN_MSGS[r.mode] || 3)) {
-      out.push({ key: `r:${r.id}`, school, q: r.mode === 'coc' ? 1.2 : 1, at: endAt[r.id], mode: r.mode, room: r.id });
+      out.push({ key: `r:${r.id}`, school, q: r.mode === 'coc' ? 1.2 : 1, at: endAt[r.id], mode: r.mode, room: r.id, title: nameOf(r) });
     }
   }
   return out;

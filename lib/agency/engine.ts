@@ -11,10 +11,10 @@ export type Det = {
 export type Case = {
   id: string; t: number; theme: Attr; title: string; titleEn: string;
   need: Partial<Record<Attr, number>>; mins: number; cash: number; rep: number; xp: number;
-  big?: string; tut?: boolean; team?: string[]; start?: number; end?: number; p?: number; stuckAt?: number;
+  big?: string; tut?: boolean; echo?: { room: string; title: string; until: number }; team?: string[]; start?: number; end?: number; p?: number; stuckAt?: number;
 };
 export type Report = { id: string; title: string; titleEn: string; ok: 'ok' | 'fail' | 'stuck' | 'solved'; cash: number; rep: number; xp: number; team: string[]; at: number; seen?: boolean };
-export type Credit = { key: string; school: School; q: number; at: string; mode: string; room: string; solvedSoup?: boolean };
+export type Credit = { key: string; school: School; q: number; at: string; mode: string; room: string; title?: string; solvedSoup?: boolean };
 export type Agency = {
   v: 1; name: string; en: boolean; cash: number; rep: number;
   fac: Record<Fac, number>; dets: Det[]; board: Case[]; active: Case[]; stuck: Case[]; reports: Report[];
@@ -26,6 +26,7 @@ export type Agency = {
 // —— 随机数
 function hash(s: string) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 export function rng(seed: string) { let a = hash(seed); return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const r01 = (seed: string) => rng(seed)();
 const pick = <T,>(r: () => number, xs: T[]) => xs.at(Math.floor(r() * xs.length)) as T;
 
 // —— 侦探属性
@@ -36,7 +37,8 @@ export function chance(c: Case, ds: Det[]) {
   let r = Infinity;
   for (const a of ATTRS) { const need = c.need[a]; if (need) r = Math.min(r, teamStat(ds, a) / need); }
   if (r === Infinity) r = 1;
-  const p = r >= 1 ? 0.85 + 0.45 * (r - 1) : 0.08 + 0.77 * r * r;
+  let p = r >= 1 ? 0.85 + 0.45 * (r - 1) : 0.08 + 0.77 * r * r;
+  if (c.echo && ds.some((d) => d.origin?.room === c.echo?.room)) p += 0.2; // 亲历过那一局的侦探办它的余波更有把握
   return Math.max(0.05, Math.min(0.98, Math.round(p * 100) / 100));
 }
 export const teamMax = (c: Case) => (c.big ? 3 : 2);
@@ -81,6 +83,22 @@ function makeCase(A: Agency, r: () => number, t: number, opt: { big?: string; tu
     ...(opt.big ? { big: opt.big } : {}), ...(opt.tut ? { tut: true } : {}),
   };
 }
+// 余波委托：根据你刚玩过的那一局生成，48 小时内有效，赏金翻倍
+const PRIMARY: Record<School, Attr> = { rookie: 'logic', logic: 'logic', insight: 'insight', occult: 'nerve', action: 'might' };
+export function echoCase(A: Agency, c: Credit, now: number): Case | null {
+  if (!c.title || A.board.filter((x) => x.echo).length >= 2) return null;
+  const r = rng(`echo:${c.key}`);
+  const t = Math.max(2, agencyLevel(A.rep) + 1);
+  const theme = PRIMARY[c.school]; const prim = 4 + 6 * t;
+  const sec = pick(r, ATTRS.filter((a) => a !== theme));
+  const mins = MINS.at(Math.min(t, MINS.length - 1)) || 720;
+  A.seq++;
+  return {
+    id: `e${A.seq}-${Math.floor(r() * 1e6).toString(36)}`, t, theme, need: { [theme]: prim, [sec]: Math.round(prim * 0.4) }, mins,
+    cash: Math.round(40 * t * (1 + mins / 180)), rep: 8 * t, xp: 24 * t,
+    title: `《${c.title}》余波`, titleEn: `Aftermath: ${c.title}`, echo: { room: c.room, title: c.title, until: now + 48 * 3600e3 },
+  };
+}
 export function slots(A: Agency) { return FAC.archive.val(A.fac.archive); }
 export function rosterCap(A: Agency) { return FAC.office.val(A.fac.office); }
 
@@ -88,7 +106,7 @@ export function fillBoard(A: Agency, now: number) {
   const L = agencyLevel(A.rep);
   const r = rng(`${A.createdAt}:${A.seq}`);
   if (!A.tut) { A.board.unshift(makeCase(A, r, 1, { tut: true })); A.tut = true; }
-  while (A.board.filter((c) => !c.big).length < slots(A)) {
+  while (A.board.filter((c) => !c.big && !c.echo).length < slots(A)) {
     const t = Math.max(1, Math.min(12, L - 1 + Math.floor(r() * 3)));
     A.board.push(makeCase(A, r, t));
   }
@@ -96,8 +114,8 @@ export function fillBoard(A: Agency, now: number) {
   if (L >= 2 && A.bigWeek !== wk && !A.board.some((c) => c.big === wk) && !A.active.some((c) => c.big === wk)) {
     A.board.push(makeCase(A, r, L + 2, { big: wk }));
   }
-  // 过期的大案（上周没接）拿掉
-  A.board = A.board.filter((c) => !c.big || c.big === wk);
+  // 过期的大案（上周没接）和过期的余波委托拿掉
+  A.board = A.board.filter((c) => (!c.big || c.big === wk) && (!c.echo || c.echo.until > now));
 }
 
 export function refreshBoard(A: Agency, now: number): string | null {
@@ -165,6 +183,8 @@ export function applyCredits(A: Agency, credits: Credit[], now: number, retro: b
     A.day.n[c.school] = n + 1; perSchool[c.school] = (perSchool[c.school] || 0) + 1;
     const k = (A.tally[c.school] || 0) + 1; A.tally[c.school] = k;
     const xp = CREDIT_XP[c.school] * c.q;
+    A.rep += Math.round(6 * c.q); // 玩局本身也给事务所声望
+    if (!retro && r01(`echo?${c.key}`) < 0.4) { const e = echoCase(A, c, now); if (e) A.board.unshift(e); }
     if ((k === 1 || k % RECRUIT_EVERY === 0) && A.dets.length < rosterCap(A)) {
       const mine = A.dets.filter((d) => d.school === c.school);
       const d: Det = { id: `d${k}${c.school[0]}${hash(c.key).toString(36).slice(0, 5)}`, school: c.school, name: '…', lv: 1, xp: 0, bio: '', quirk: '', line: '', origin: { mode: c.mode, room: c.room, title: '', at: c.at }, pending: true, focus: !mine.length, born: now };

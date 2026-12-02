@@ -98,7 +98,7 @@ export default function AgencyClient() {
           <div>
             <div className="flex justify-between text-[12px] text-parchment/60"><span>{L(`事务所 ${lv} 级`, `Agency level ${lv}`)}</span><span>{L('声望', 'Rep')} {A.rep}{hi ? ` / ${hi}` : ''}</span></div>
             <div className="h-1.5 rounded-full bg-white/10 mt-1 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${hi ? Math.min(100, ((A.rep - lo) / (hi - lo)) * 100) : 100}%`, background: GOLD }} /></div>
-            <div className="text-[11px] text-parchment/40 mt-1">{L('等级越高，接到的案子越难、赏金越高', 'Higher level brings harder, better-paid cases')}</div>
+            <div className="text-[11px] text-parchment/40 mt-1">{L('办案和玩局都涨声望；等级越高，案子越难、赏金越高', 'Cases and games both earn rep; higher level brings harder, better-paid cases')}</div>
           </div>
         </header>
 
@@ -142,12 +142,13 @@ export default function AgencyClient() {
             </button>
           </div>
           {A.board.map((c: any) => (
-            <button key={c.id} onClick={() => { setPickCase(c); setTeam([]); }} className={`w-full text-left rounded-xl border px-4 py-3 transition-colors ${c.big ? 'border-[#e6c76e]/50 bg-[#e6c76e]/[0.07]' : 'border-white/10 bg-white/[0.03] hover:border-white/25'}`}>
+            <button key={c.id} onClick={() => { setPickCase(c); setTeam([]); }} className={`w-full text-left rounded-xl border px-4 py-3 transition-colors ${c.big ? 'border-[#e6c76e]/50 bg-[#e6c76e]/[0.07]' : c.echo ? 'border-[#d88f7f]/50 bg-[#d88f7f]/[0.07]' : 'border-white/10 bg-white/[0.03] hover:border-white/25'}`}>
               <div className="flex justify-between gap-2"><span className="text-[14.5px] text-[#efe6d2]">{en ? c.titleEn : c.title}</span><span className="shrink-0 text-[12px] text-parchment/45">{mins(c.mins, en)}</span></div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[12px]">
                 {ATTRS.filter((a) => c.need[a]).map((a) => <span key={a} className="text-parchment/70">{ATTR_NAME[a][en ? 1 : 0]} <b className="text-[#efe6d2]">{c.need[a]}</b></span>)}
                 <span className="ml-auto text-[#e6c76e]">+{c.cash}</span><span className="text-parchment/50">{L('声望', 'rep')} +{c.rep}</span>
               </div>
+              {c.echo && <div className="text-[11.5px] text-[#e8b4a8] mt-1">{L(`特殊委托 · 和你玩过的《${c.echo.title}》有关 · ${fmtLeft(c.echo.until - now, en)}后失效`, `Special case tied to “${c.echo.title}” · expires in ${fmtLeft(c.echo.until - now, en)}`)}{dets.some((d) => d.origin?.room === c.echo.room) ? L(' · 派那一局来的侦探成功率 +20%', ' · +20% if you send the detective from that game') : ''}</div>}
               {c.tut && <div className="text-[11.5px] text-[#8fd3b8] mt-1">{L('新手委托：1 分钟就能办完，先派老周和小林试试', 'Starter case: done in 1 minute — send Walt and Ivy')}</div>}
             </button>
           ))}

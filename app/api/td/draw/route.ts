@@ -33,24 +33,36 @@ export async function POST(req: Request) {
   const cap = s.intensity || 'medium';
   const label = en ? (kind === 'truth' ? 'Truth' : 'Dare') : (kind === 'truth' ? '真心话' : '大冒险');
 
+  // 这一局已经抽过的题(同一个房间不重复)
+  const { data: prev } = await admin.from('messages').select('content, payload').eq('room_id', roomId).filter('payload->>type', 'eq', 'td').order('created_at', { ascending: false }).limit(300);
+  const used = new Set((prev || []).map((m: any) => m.payload?.text || String(m.content || '').replace(/^.*?[:：]\s*/, '')));
+  const recent = (prev || []).slice(0, 20).map((m: any) => m.payload?.text).filter(Boolean) as string[];
+  const ORD: Record<string, number> = { mild: 0, medium: 1, bold: 2 };
+  const okInt = Object.keys(ORD).filter((k) => ORD[k] <= (ORD[cap] ?? 1));
+
   let text = '';
   try {
-    if (useAi) {
+    let pool: string[] = [];
+    if (!useAi) {
+      // 内置题库 + 历史 AI 题库(按尺度过滤),去掉这一局抽过的
+      const base = filterByIntensity(kind === 'truth' ? TRUTHS : DARES, cap).map((i) => i.text);
+      const { data: lib } = await admin.from('td_library').select('text').eq('kind', kind).in('intensity', okInt).limit(1000);
+      // 英文局出的 AI 题也会存进同一个题库,中文局只要中文题
+      pool = [...new Set([...base, ...(lib || []).map((l: any) => l.text)])].filter((t) => !used.has(t) && /[\u4e00-\u9fff]/.test(t));
+    }
+    if (useAi || !pool.length) {
+      // 选了 AI 现编,或者题库里的都抽完了:让 AI 出一道新的,并告诉它最近出过什么
+      const avoid = recent.length ? (en ? `\n\nAlready asked in this game — do NOT repeat or closely paraphrase:\n- ${recent.join('\n- ')}` : `\n\n这一局已经出过的题,不要重复,也不要换个说法再出:\n- ${recent.join('\n- ')}`) : '';
       const { data, usage } = await callLLMJson<any>({
-        system: buildTDGenPrompt(kind, s) + langDirective(lang),
+        system: buildTDGenPrompt(kind, s) + avoid + langDirective(lang),
         messages: [{ role: 'user', content: '请出一题。' }],
         tier: 'aux', temperature: 1.0, maxTokens: 200,
       });
       text = (data.text || '').trim();
-      if (text) await admin.from('td_library').insert({ kind, intensity: data.intensity || cap, text });
+      if (text && !used.has(text)) await admin.from('td_library').insert({ kind, intensity: okInt.includes(data.intensity) ? data.intensity : cap, text });
       await admin.from('api_usage').insert({ room_id: roomId, kind: 'llm_aux', model: usage.model, prompt_tokens: usage.promptTokens, completion_tokens: usage.completionTokens, latency_ms: usage.latencyMs });
     } else {
-      // 内置题库 + 历史 AI 题库，按尺度过滤后随机
-      const base = filterByIntensity(kind === 'truth' ? TRUTHS : DARES, cap).map((i) => i.text);
-      const { data: lib } = await admin.from('td_library').select('text, intensity').eq('kind', kind).limit(200);
-      const libTexts = (lib || []).map((l: any) => l.text);
-      const pool = [...base, ...libTexts];
-      text = pool.length ? pool[Math.floor(Math.random() * pool.length)] : (en ? '(Pool empty — try AI custom)' : '（题库为空，试试 AI 定制）');
+      text = pool[Math.floor(Math.random() * pool.length)];
     }
   } catch (e: any) {
     return NextResponse.json({ error: '抽题失败：' + e.message }, { status: 500 });
@@ -59,7 +71,7 @@ export async function POST(req: Request) {
   await admin.from('messages').insert({
     room_id: roomId, sender_type: 'kp', turn_no: 0,
     content: en ? `🎲 ${myName} · ${label}: ${text}` : `🎲 给 ${myName} 的【${label}】：${text}`,
-    payload: { type: 'td', kind },
+    payload: { type: 'td', kind, text },
   });
 
   return NextResponse.json({ ok: true });

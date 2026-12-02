@@ -74,6 +74,16 @@ export default function TDRoom(props: ShellProps) {
     if (!t.length) return toast(en ? 'Pick at least one: Truth or Dare' : '至少选一种：真心话或大冒险');
     await call('/api/td/start', { roomId: props.room.id, settings: { types: t, intensity, environment, forbidden } });
   }
+  // 游戏中途切换:开关真心话/大冒险、换尺度(谁都能改,房间里所有人同步)
+  async function changeSettings(patch: { types?: string[]; intensity?: string }) {
+    await call('/api/td/settings', { roomId: props.room.id, ...patch });
+    router.refresh();
+  }
+  function toggleType(k: 'truth' | 'dare') {
+    const next = allowed.includes(k) ? allowed.filter((x) => x !== k) : [...allowed, k];
+    if (!next.length) return toast(en ? 'Keep at least one: Truth or Dare' : '至少留一种：真心话或大冒险');
+    changeSettings({ types: next });
+  }
   async function draw(kind: 'truth' | 'dare') { await call('/api/td/draw', { roomId: props.room.id, kind, ai: aiMode }); }
 
   if (!playing) {
@@ -142,6 +152,23 @@ export default function TDRoom(props: ShellProps) {
       </div>
 
       <div className="mn-composer border-t border-white/10 px-4 py-3 space-y-2 max-w-2xl w-full mx-auto" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+        <div className="flex items-center justify-center gap-2 text-xs">
+          {(['truth', 'dare'] as const).map((k) => {
+            const on = allowed.includes(k);
+            return (
+              <button key={k} onClick={() => toggleType(k)} disabled={busy} aria-pressed={on}
+                className={`px-3 py-1.5 rounded-full border transition ${on ? 'bg-[#7d1d1d]/30 border-[#a83232]/60 text-parchment' : 'bg-[#121318] border-white/10 text-parchment/45'}`}>
+                {on ? '✓ ' : ''}{en ? (k === 'truth' ? 'Truth' : 'Dare') : (k === 'truth' ? '真心话' : '大冒险')}
+              </button>
+            );
+          })}
+          <select value={settings.intensity || 'medium'} onChange={(e) => changeSettings({ intensity: e.target.value })} disabled={busy}
+            className="px-2 py-1.5 rounded-full bg-[#121318] border border-white/10 text-parchment/80 outline-none">
+            <option value="mild">{en ? 'Mild' : '轻松'}</option>
+            <option value="medium">{en ? 'Medium' : '适中'}</option>
+            <option value="bold">{en ? 'Bold' : '大胆'}</option>
+          </select>
+        </div>
         <label className="flex items-center justify-center gap-2 text-xs text-parchment/60">
           <input type="checkbox" checked={aiMode} onChange={(e) => setAiMode(e.target.checked)} />
           {en ? '✨ Let AI write a fresh one for this game’s settings (saved to the pool, free to reuse)' : '✨ 让 AI 按本局设置现编一题（会存进题库，下次免费复用）'}

@@ -8,7 +8,7 @@ import { LevelChip, CheckinButton } from '@/components/Progress';
 import OpenRooms from '@/components/OpenRooms';
 import RanksCard from '@/components/RanksCard';
 import TonightCard from '@/components/TonightCard';
-import AgencyCard from '@/components/AgencyCard';
+import AgencyPet from '@/components/AgencyPet';
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getClientLang, setClientLang, type Lang } from '@/lib/i18n';
@@ -135,7 +135,7 @@ export default function PlayHub() {
 <>
         <section>
           <SectionLabel>{en ? 'Start a game' : '开一局'}</SectionLabel>
-          <div className="mb-3 space-y-2.5"><DailyCard en={en} /><AgencyCard en={en} /><TonightCard en={en} /><RanksCard en={en} /></div>
+          <div className="mb-3 space-y-2.5"><DailyCard en={en} /><TonightCard en={en} /><RanksCard en={en} /></div>
           {!acct?.whitelisted && <div className="mb-3"><PartyPass en={en} until={acct?.partyUntil} /></div>}
         </section>
 </>
@@ -255,6 +255,7 @@ export default function PlayHub() {
         </footer>
       </div>
 
+      <AgencyPet en={en} />
       <GameSheet lang={lang} game={picked} busy={!!busy} needName={!acct?.displayName} name={name} setName={setName} onStart={(g) => go(g)} onClose={() => setPicked(null)} />
 
       {loginGate && (

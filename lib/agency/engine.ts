@@ -1,11 +1,11 @@
 // 侦探社引擎：纯函数，不碰数据库。离线进度靠「打开时补算」：案子记开始/结束时间，打开时把到点的结算掉。
 // 随机数全部用案件 id 做种子，同一个案子不管什么时候结算结果都一样（刷新页面不能重抽）。
-import { ATTRS, Attr, School, SCHOOLS, MAX_LV, xpNeed, agencyLevel, FAC, Fac, TRAIN_COST, CREDIT_XP, DAILY_CAP, RECRUIT_EVERY, PLACES, EVENTS, STARTERS } from './data';
+import { ATTRS, Attr, School, SCHOOLS, MAX_LV, xpNeed, agencyLevel, FAC, Fac, TRAIN_COST, CREDIT_XP, DAILY_CAP, nextRecruitAt, type Look, PLACES, EVENTS, STARTERS } from './data';
 
 export type Det = {
   id: string; school: School; name: string; lv: number; xp: number;
   bio: string; quirk: string; line: string;
-  origin?: { mode: string; room: string; title: string; at: string };
+  origin?: { mode: string; room: string; title: string; at: string }; look?: Look;
   busy?: string; focus?: boolean; pending?: boolean; born: number;
 };
 export type Case = {
@@ -19,7 +19,7 @@ export type Agency = {
   v: 1; name: string; en: boolean; cash: number; rep: number;
   fac: Record<Fac, number>; dets: Det[]; board: Case[]; active: Case[]; stuck: Case[]; reports: Report[];
   seq: number; boardAt: number; bigWeek?: string; credited: string[];
-  tally: Partial<Record<School, number>>; day: { d: string; n: Partial<Record<School, number>> };
+  tally: Partial<Record<School, number>>; recruited?: Partial<Record<School, number>>; day: { d: string; n: Partial<Record<School, number>> };
   createdAt: number; scanned?: boolean; tut?: boolean;
 };
 
@@ -185,7 +185,9 @@ export function applyCredits(A: Agency, credits: Credit[], now: number, retro: b
     const xp = CREDIT_XP[c.school] * c.q;
     A.rep += Math.round(6 * c.q); // 玩局本身也给事务所声望
     if (!retro && r01(`echo?${c.key}`) < 0.4) { const e = echoCase(A, c, now); if (e) A.board.unshift(e); }
-    if ((k === 1 || k % RECRUIT_EVERY === 0) && A.dets.length < rosterCap(A)) {
+    const need = nextRecruitAt(recruitedOf(A, c.school));
+    if (need !== undefined && k >= need && A.dets.length < rosterCap(A)) {
+      A.recruited = { ...(A.recruited || {}), [c.school]: recruitedOf(A, c.school) + 1 };
       const mine = A.dets.filter((d) => d.school === c.school);
       const d: Det = { id: `d${k}${c.school[0]}${hash(c.key).toString(36).slice(0, 5)}`, school: c.school, name: '…', lv: 1, xp: 0, bio: '', quirk: '', line: '', origin: { mode: c.mode, room: c.room, title: '', at: c.at }, pending: true, focus: !mine.length, born: now };
       gainXp(d, xp * 0.5);
@@ -198,6 +200,7 @@ export function applyCredits(A: Agency, credits: Credit[], now: number, retro: b
   A.credited = A.credited.slice(-1500);
   return born;
 }
+export function recruitedOf(A: Agency, s: School) { return A.recruited?.[s] ?? A.dets.filter((d) => d.school === s).length; }
 export function focusOf(A: Agency, s: School) { const mine = A.dets.filter((d) => d.school === s); return mine.find((d) => d.focus) || mine.at(0); }
 
 // —— 玩家操作
@@ -242,6 +245,7 @@ export function view(A: Agency, now: number) {
   const { credited, ...rest } = A;
   return {
     ...rest, now, level: L, slots: slots(A), cap: rosterCap(A),
+    nextAt: Object.fromEntries((['logic', 'insight', 'occult', 'action'] as School[]).map((s) => [s, nextRecruitAt(recruitedOf(A, s)) ?? null])),
     dets: A.dets.map((d) => ({ ...d, stats: Object.fromEntries(ATTRS.map((a) => [a, statOf(d, a)])), need: xpNeed(d.lv) })),
   };
 }

@@ -1,0 +1,316 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden;color-scheme:normal}canvas{display:block}</style>
+</head><body>
+<script src="/three.min.js"></script>
+<script>
+// 侦探社 3D：事务所场景 + 用部件随机拼出来的侦探（脸型/发型/帽子/眼镜/胡子/衣服/配色），同一个侦探每次拼出来都一样。
+// 父页面 postMessage({type:'dets', dets:[{id,name,school,busy,look}]}) → 这里画场景，并把每个侦探的头像渲成图片发回去 {type:'portraits', map}。
+(function () {
+  const T = THREE;
+  // —— 随机数（按侦探 id 播种）
+  function hash(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function rng(seed) { let a = hash(String(seed)); return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const pick = (r, xs) => xs[Math.floor(r() * xs.length)];
+
+  const SKIN = [0xf3d3b5, 0xe8bf98, 0xd9a47a, 0xc08a5e, 0x9a6a45, 0x6e4a30];
+  const HAIR = { black: 0x1c1a18, brown: 0x4a3222, chestnut: 0x6b3f22, blond: 0xc9a25f, red: 0x8a3a1f, gray: 0x8d8a85, white: 0xd8d4cc };
+  const COAT = [0x8a6a45, 0x3a3d44, 0x2c3a52, 0x5a2a2e, 0x4b5236, 0x6d6a66, 0x5b4636, 0xb8a888, 0x1f2a2a];
+  const SHIRT = [0xe9e2d0, 0xd4cfc4, 0xc9d3d8, 0xe6d9c0];
+  const TIE = [0x7a1f1f, 0x1f3a5a, 0x2e4a2e, 0x6b4a1a, 0x3a2a4a];
+  const SCHOOL = { rookie: 0xb9b2a3, logic: 0x7fb8d8, insight: 0xd88f7f, occult: 0xa78bfa, action: 0x9fbf7f };
+
+  function mat(c, o = {}) { return new T.MeshStandardMaterial(Object.assign({ color: c, flatShading: true, roughness: 0.85, metalness: 0.02 }, o)); }
+  function mesh(g, m, x = 0, y = 0, z = 0) { const k = new T.Mesh(g, m); k.position.set(x, y, z); k.castShadow = true; return k; }
+
+  // —— 外形：人设给的 look 优先，缺的项按种子随机
+  function lookOf(d) {
+    const r = rng(d.id + ':look'); const L = Object.assign({}, d.look || {});
+    if (L.sex !== 'm' && L.sex !== 'f') L.sex = r() < 0.5 ? 'm' : 'f';
+    if (!['young', 'mid', 'old'].includes(L.age)) L.age = pick(r, ['young', 'mid', 'mid', 'old']);
+    if (!['fedora', 'cap', 'bowler', 'cloche', 'beret', 'none'].includes(L.hat)) L.hat = pick(r, L.sex === 'f' ? ['cloche', 'beret', 'none', 'fedora', 'none'] : ['fedora', 'cap', 'bowler', 'none', 'fedora']);
+    if (typeof L.glasses !== 'string') L.glasses = L.glasses === true ? 'round' : r() < 0.3 ? pick(r, ['round', 'round', 'monocle']) : 'none';
+    if (typeof L.beard !== 'string') L.beard = L.sex === 'm' && (L.beard === true || r() < 0.45) ? pick(r, ['mustache', 'full', 'goatee', 'stubble']) : 'none';
+    if (!HAIR[L.hair]) L.hair = L.age === 'old' ? pick(r, ['gray', 'white']) : pick(r, ['black', 'black', 'brown', 'chestnut', 'blond', 'red']);
+    L.style = L.style || (L.sex === 'f' ? pick(r, ['bob', 'bun', 'long', 'curly', 'short']) : pick(r, ['short', 'slick', 'curly', 'bald', 'short']));
+    if (!['trench', 'suit', 'vest', 'dress', 'sweater'].includes(L.outfit)) L.outfit = pick(r, L.sex === 'f' ? ['trench', 'dress', 'suit', 'sweater'] : ['trench', 'suit', 'vest', 'sweater']);
+    L.skin = SKIN[Math.floor(r() * SKIN.length)];
+    L.coat = typeof L.coatColor === 'number' ? L.coatColor : pick(r, COAT);
+    L.shirt = pick(r, SHIRT); L.tie = pick(r, TIE);
+    L.headW = 0.9 + r() * 0.22; L.headH = 0.95 + r() * 0.15; L.build = 0.88 + r() * 0.3; L.tall = 0.94 + r() * 0.12;
+    return L;
+  }
+
+  function makeChar(d) {
+    const L = lookOf(d); const r = rng(d.id + ':parts');
+    const g = new T.Group(); const body = new T.Group(); g.add(body);
+    const skin = mat(L.skin), coat = mat(L.coat), shirt = mat(L.shirt), hairM = mat(HAIR[L.hair]), dark = mat(0x1a1714), tie = mat(L.tie);
+    const B = L.build;
+    // 腿和鞋
+    const legM = L.outfit === 'dress' ? skin : mat(new T.Color(L.coat).multiplyScalar(0.7).getHex());
+    for (const s of [-1, 1]) {
+      body.add(mesh(new T.CylinderGeometry(0.07 * B, 0.065 * B, 0.7, 6), legM, s * 0.1 * B, 0.38, 0));
+      body.add(mesh(new T.BoxGeometry(0.11, 0.07, 0.2), dark, s * 0.1 * B, 0.035, 0.04));
+    }
+    // 躯干：按衣服类型换形状
+    const torsoH = 0.62;
+    if (L.outfit === 'dress') body.add(mesh(new T.CylinderGeometry(0.17 * B, 0.33 * B, 0.75, 8), coat, 0, 0.95, 0));
+    else body.add(mesh(new T.CylinderGeometry(0.2 * B, 0.17 * B, torsoH, 8), L.outfit === 'sweater' ? coat : shirt, 0, 1.06, 0));
+    if (L.outfit === 'trench') {
+      const tr = mesh(new T.CylinderGeometry(0.215 * B, 0.27 * B, 0.95, 8, 1, true), coat, 0, 0.9, 0); tr.material.side = T.DoubleSide; body.add(tr);
+      body.add(mesh(new T.TorusGeometry(0.17 * B, 0.03, 4, 10, Math.PI * 1.25), coat, 0, 1.33, 0.02).rotateX(Math.PI / 2).rotateZ(-Math.PI * 0.12));
+      body.add(mesh(new T.BoxGeometry(0.46 * B, 0.05, 0.36 * B), coat, 0, 0.98, 0)); // 腰带
+    } else if (L.outfit === 'suit') {
+      const sj = mesh(new T.CylinderGeometry(0.215 * B, 0.2 * B, 0.66, 8, 1, true), coat, 0, 1.03, 0); sj.material.side = T.DoubleSide; body.add(sj);
+    } else if (L.outfit === 'vest') {
+      body.add(mesh(new T.CylinderGeometry(0.205 * B, 0.18 * B, 0.48, 8), coat, 0, 1.08, -0.01));
+    }
+    if (L.outfit !== 'dress' && L.outfit !== 'sweater') body.add(mesh(new T.BoxGeometry(0.05, 0.3, 0.02), tie, 0, 1.18, 0.19 * B));
+    // 手臂
+    const armM = L.outfit === 'vest' ? shirt : coat;
+    const arms = [];
+    for (const s of [-1, 1]) {
+      const a = new T.Group(); a.position.set(s * 0.25 * B, 1.32, 0);
+      a.add(mesh(new T.CylinderGeometry(0.06 * B, 0.055 * B, 0.56, 6), armM, 0, -0.28, 0));
+      a.add(mesh(new T.SphereGeometry(0.055, 6, 5), skin, 0, -0.6, 0));
+      a.rotation.z = s * 0.08; body.add(a); arms.push(a);
+    }
+    // 流派小道具
+    const prop = { logic: () => { const p = new T.Group(); p.add(mesh(new T.TorusGeometry(0.06, 0.012, 5, 12), mat(0xb89a5a, { metalness: 0.6, roughness: 0.4 }))); p.add(mesh(new T.CylinderGeometry(0.012, 0.012, 0.12, 5), dark, 0, -0.1, 0)); return p; },
+      insight: () => mesh(new T.BoxGeometry(0.1, 0.14, 0.03), mat(0x6b4a2a)),
+      occult: () => { const p = new T.Group(); p.add(mesh(new T.BoxGeometry(0.09, 0.12, 0.09), mat(0x2a2620))); p.add(mesh(new T.SphereGeometry(0.035, 6, 5), mat(0xffcc77, { emissive: 0xffaa44, emissiveIntensity: 1.2 }))); return p; },
+      action: () => mesh(new T.CylinderGeometry(0.018, 0.018, 0.34, 5), mat(0x3a2a1a)) }[d.school];
+    if (prop) { const p = prop(); p.position.set(0, -0.68, 0.04); arms[1].add(p); arms[1].rotation.x = -0.35; }
+    // 头
+    const head = new T.Group(); head.position.set(0, 1.47, 0); body.add(head);
+    body.add(mesh(new T.CylinderGeometry(0.06, 0.07, 0.1, 6), skin, 0, 1.38, 0));
+    const hw = 0.2 * L.headW, hh = 0.22 * L.headH;
+    const sk = mesh(new T.SphereGeometry(1, 10, 8), skin); sk.scale.set(hw, hh, hw * 0.98); head.add(sk);
+    head.add(mesh(new T.BoxGeometry(0.04, 0.05, 0.05), skin, 0, -0.02, hw * 0.98));
+    for (const s of [-1, 1]) {
+      head.add(mesh(new T.SphereGeometry(0.03, 8, 6), mat(0xf2ece0), s * hw * 0.38, 0.03, hw * 0.84));
+      head.add(mesh(new T.SphereGeometry(0.017, 6, 5), dark, s * hw * 0.38, 0.03, hw * 0.84 + 0.022));
+      const brow = mesh(new T.BoxGeometry(0.06, 0.012, 0.015), hairM, s * hw * 0.38, 0.085 + (r() - 0.5) * 0.02, hw * 0.9); brow.rotation.z = s * (r() - 0.3) * 0.4; head.add(brow);
+      head.add(mesh(new T.SphereGeometry(0.03, 5, 4), skin, s * hw * 0.98, 0, 0));
+    }
+    head.add(mesh(new T.BoxGeometry(0.07, 0.012, 0.01), mat(0x7a3a30), 0, -0.1, hw * 0.92));
+    if (L.age === 'old') for (const s of [-1, 1]) head.add(mesh(new T.BoxGeometry(0.04, 0.006, 0.006), mat(new T.Color(L.skin).multiplyScalar(0.8).getHex()), s * hw * 0.55, -0.03, hw * 0.86));
+    // 头发
+    const hs = L.style;
+    if (hs !== 'bald' || L.hat === 'none') {
+      if (hs === 'bald') { for (const s of [-1, 1]) head.add(mesh(new T.SphereGeometry(0.06, 6, 5), hairM, s * hw * 0.85, 0.02, -0.04)); }
+      else {
+        const cap = mesh(new T.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI * (hs === 'slick' ? 0.4 : 0.47)), hairM); cap.scale.set(hw * 1.07, hh * 1.06, hw * 1.07); cap.rotation.x = hs === 'short' || hs === 'slick' ? -0.5 : -0.42; head.add(cap);
+        if (hs !== 'slick') for (const s of [-1, 1]) head.add(mesh(new T.BoxGeometry(0.03, 0.1, 0.1), hairM, s * hw * 1.0, 0.0, -0.02)); // 鬓角
+        if (hs === 'bob') { const b = mesh(new T.CylinderGeometry(hw * 1.1, hw * 1.15, 0.22, 10, 1, true, Math.PI * 0.32, Math.PI * 1.36), hairM, 0, -0.02, 0); b.material.side = T.DoubleSide; head.add(b); }
+        if (hs === 'long') head.add(mesh(new T.BoxGeometry(hw * 1.9, 0.4, 0.08), hairM, 0, -0.14, -hw * 0.85));
+        if (hs === 'bun') head.add(mesh(new T.SphereGeometry(0.075, 8, 6), hairM, 0, 0.1, -hw * 1.05));
+        if (hs === 'curly') for (let i = 0; i < 11; i++) { const a = Math.PI * (1.05 + (i / 10) * 0.9); head.add(mesh(new T.SphereGeometry(0.065, 6, 5), hairM, Math.cos(a) * hw * 1.0, 0.13 + (i % 2) * 0.05, Math.sin(a) * hw * 0.95)); }
+      }
+    }
+    // 胡子
+    if (L.beard === 'mustache') head.add(mesh(new T.BoxGeometry(0.1, 0.022, 0.03), hairM, 0, -0.065, hw * 0.95));
+    if (L.beard === 'goatee') head.add(mesh(new T.ConeGeometry(0.035, 0.08, 6), hairM, 0, -0.18, hw * 0.78).rotateX(Math.PI));
+    if (L.beard === 'full') { const b = mesh(new T.SphereGeometry(1, 10, 6, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.58, Math.PI * 0.42), hairM, 0, 0, 0.012); b.scale.set(hw * 1.04, hh * 1.0, hw * 1.04); head.add(b); head.add(mesh(new T.BoxGeometry(0.1, 0.022, 0.03), hairM, 0, -0.065, hw * 0.97)); }
+    if (L.beard === 'stubble') { const b = mesh(new T.SphereGeometry(1, 10, 6, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.62, Math.PI * 0.38), mat(new T.Color(L.skin).lerp(new T.Color(HAIR[L.hair]), 0.3).getHex()), 0, 0, 0.004); b.scale.set(hw * 1.01, hh * 1.01, hw * 1.01); head.add(b); }
+    // 眼镜
+    if (L.glasses === 'round') { const gm = mat(0x2a2520, { metalness: 0.5 }); for (const s of [-1, 1]) head.add(mesh(new T.TorusGeometry(0.038, 0.007, 4, 12), gm, s * hw * 0.38, 0.03, hw * 0.95)); head.add(mesh(new T.BoxGeometry(0.04, 0.008, 0.008), gm, 0, 0.035, hw * 0.97)); }
+    if (L.glasses === 'monocle') head.add(mesh(new T.TorusGeometry(0.04, 0.008, 4, 12), mat(0xc9a96e, { metalness: 0.7, roughness: 0.3 }), hw * 0.38, 0.03, hw * 0.96));
+    // 帽子
+    const hatM = mat(new T.Color(L.coat).multiplyScalar(0.55).getHex());
+    const top = hh * 0.86;
+    if (L.hat === 'fedora') { head.add(mesh(new T.CylinderGeometry(hw * 1.75, hw * 1.75, 0.02, 14), hatM, 0, top, 0)); head.add(mesh(new T.CylinderGeometry(hw * 0.82, hw * 1.0, 0.15, 10), hatM, 0, top + 0.08, 0)); head.add(mesh(new T.CylinderGeometry(hw * 1.01, hw * 1.01, 0.035, 10), mat(0x1a1612), 0, top + 0.03, 0)); }
+    if (L.hat === 'bowler') { head.add(mesh(new T.CylinderGeometry(hw * 1.35, hw * 1.35, 0.02, 14), hatM, 0, top, 0)); const c = mesh(new T.SphereGeometry(hw * 1.02, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hatM, 0, top, 0); head.add(c); }
+    if (L.hat === 'cap') { const c = mesh(new T.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hatM, 0, top - 0.03, -0.01); c.scale.set(hw * 1.12, 0.1, hw * 1.15); head.add(c); head.add(mesh(new T.BoxGeometry(hw * 1.3, 0.015, 0.1), hatM, 0, top - 0.03, hw * 1.05)); }
+    if (L.hat === 'cloche') { const c = mesh(new T.SphereGeometry(hw * 1.12, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.6), hatM, 0, top - 0.06, 0); head.add(c); head.add(mesh(new T.TorusGeometry(hw * 1.05, 0.018, 4, 14), mat(L.tie), 0, top - 0.02, 0).rotateX(Math.PI / 2)); }
+    if (L.hat === 'beret') { const c = mesh(new T.SphereGeometry(1, 10, 6), hatM, -0.03, top + 0.02, 0); c.scale.set(hw * 1.15, 0.07, hw * 1.1); c.rotation.z = 0.2; head.add(c); }
+    g.scale.setScalar(L.tall);
+    g.userData = { head, arms, body, phase: r() * 6.28 };
+    return g;
+  }
+
+  // —— 场景
+  const PET = /pet=1/.test(location.search);
+  const W = () => innerWidth, H = () => innerHeight;
+  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(W(), H());
+  renderer.outputEncoding = T.sRGBEncoding; renderer.shadowMap.enabled = !PET; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+  const scene = new T.Scene(); if (!PET) scene.fog = new T.Fog(0x0c0d10, 7, 16);
+  const cam = new T.PerspectiveCamera(PET ? 28 : 38, W() / H(), 0.1, 50);
+  const hemi = new T.HemisphereLight(0x8899bb, 0x2a2018, 0.55); scene.add(hemi);
+  const moon = new T.DirectionalLight(0x6f8fc8, 0.5); moon.position.set(-3, 4, -2); scene.add(moon);
+
+  // —— 事务所：按等级换装。0 破旧小屋 → 1 像样的办公室 → 2 体面的事务所 → 3 豪华
+  let room = null, flick = [], rain = null, RN = 0, fire = null;
+  function buildRoom(level, fac) {
+    if (room) scene.remove(room);
+    room = new T.Group(); scene.add(room); flick = []; rain = null; fire = null;
+    const tier = level <= 2 ? 0 : level <= 4 ? 1 : level <= 6 ? 2 : 3;
+    const add = (o) => { room.add(o); return o; };
+    const light = (c, i, d, x, y, z, shadow, jit) => { const l = new T.PointLight(c, i, d, 1.6); l.position.set(x, y, z); if (shadow) { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); } add(l); flick.push({ l, base: i, jit }); return l; };
+    hemi.intensity = [0.32, 0.5, 0.55, 0.6][tier];
+    // 地板
+    const floorC = [0x2e241b, 0x3a2a1e, 0x40301f, 0x3a2416][tier];
+    const floor = add(mesh(new T.PlaneGeometry(18, 10), mat(floorC))); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+    for (let i = -9; i < 9; i += 0.45) add(mesh(new T.BoxGeometry(0.01, 0.002, 8), mat(0x1e160f), i, 0.001, 0));
+    if (tier === 0) add(mesh(new T.BoxGeometry(0.42, 0.003, 1.2), mat(0x15100b), 1.35, 0.002, 0.6)); // 缺一块地板
+    // 墙
+    const wallC = [0x3b3a33, 0x2c3330, 0x2e3532, 0x1f3328][tier];
+    const back = add(mesh(new T.PlaneGeometry(18, 5), mat(wallC))); back.position.set(0, 2, -2.2); back.receiveShadow = true;
+    if (tier === 0) { const pr = rng('peel'); for (let i = 0; i < 7; i++) add(mesh(new T.PlaneGeometry(0.2 + pr() * 0.5, 0.1 + pr() * 0.3), mat(0x56544a), -3 + pr() * 6, 1.2 + pr() * 2, -2.19)); }
+    if (tier >= 1) add(mesh(new T.BoxGeometry(18, 0.9, 0.05), mat(tier === 3 ? 0x2a1a10 : 0x3b2a1e), 0, 0.45, -2.17));
+    if (tier === 3) { for (let x = -8.7; x <= 8.7; x += 0.6) add(mesh(new T.BoxGeometry(0.02, 3, 0.01), mat(0x2a4a34), x, 2.4, -2.185)); add(mesh(new T.BoxGeometry(18, 0.05, 0.06), mat(0xc9a96e, { metalness: 0.7, roughness: 0.3 }), 0, 0.92, -2.15)); add(mesh(new T.BoxGeometry(18, 0.12, 0.08), mat(0x2a1a10), 0, 3.9, -2.15)); }
+    // 窗
+    const ww = [0.8, 1.3, 1.5, 1.7][tier], wh = [0.9, 1.5, 1.6, 1.9][tier];
+    const win = new T.Group(); win.position.set(-1.6, tier === 0 ? 2.2 : 2.0, -2.15); add(win);
+    win.add(mesh(new T.PlaneGeometry(ww, wh), new T.MeshBasicMaterial({ color: 0x122036 })));
+    win.add(mesh(new T.CircleGeometry(0.13, 16), new T.MeshBasicMaterial({ color: 0xf1e8cf }), ww * 0.22, wh * 0.26, 0.01));
+    const fm = mat(tier === 3 ? 0x1a120c : 0x2a1d14);
+    win.add(mesh(new T.BoxGeometry(ww + 0.1, 0.06, 0.06), fm, 0, wh / 2, 0.02)); win.add(mesh(new T.BoxGeometry(ww + 0.1, 0.06, 0.06), fm, 0, -wh / 2, 0.02)); win.add(mesh(new T.BoxGeometry(0.06, wh + 0.1, 0.06), fm, -ww / 2, 0, 0.02)); win.add(mesh(new T.BoxGeometry(0.06, wh + 0.1, 0.06), fm, ww / 2, 0, 0.02)); win.add(mesh(new T.BoxGeometry(0.04, wh, 0.04), fm, 0, 0, 0.02)); win.add(mesh(new T.BoxGeometry(ww, 0.04, 0.04), fm, 0, 0, 0.02));
+    if (tier === 0) win.add(new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(-0.3, 0.35, 0.03), new T.Vector3(-0.15, 0.2, 0.03), new T.Vector3(-0.2, 0.05, 0.03), new T.Vector3(-0.05, -0.1, 0.03)]), new T.LineBasicMaterial({ color: 0xc8d4e8 }))); // 裂纹
+    if (tier === 3) for (const sx of [-1, 1]) { const c = mesh(new T.BoxGeometry(0.35, wh + 0.5, 0.06), mat(0x5a1a1e), sx * (ww / 2 + 0.2), -0.1, 0.08); win.add(c); }
+    const rg = new T.BufferGeometry(); RN = Math.round(140 * ww * wh / 2); const rp = new Float32Array(RN * 6);
+    for (let i = 0; i < RN; i++) { const x = (Math.random() - 0.5) * ww * 0.96, y = (Math.random() - 0.5) * wh * 0.96; rp.set([x, y, 0.005, x - 0.01, y - 0.07, 0.005], i * 6); }
+    rg.setAttribute('position', new T.BufferAttribute(rp, 3)); rain = new T.LineSegments(rg, new T.LineBasicMaterial({ color: 0x9fb4d8, transparent: true, opacity: 0.45 })); rain.userData.h = wh; win.add(rain);
+    // 案件板
+    const bw = [0.6, 1.1, 1.2, 1.3][tier];
+    const board = new T.Group(); board.position.set(0.15, 2.05, -2.15); add(board);
+    board.add(mesh(new T.BoxGeometry(bw, bw * 0.68, 0.04), mat(tier === 3 ? 0x5a3a22 : 0x7a5a3a)));
+    if (tier === 3) board.add(mesh(new T.BoxGeometry(bw + 0.08, bw * 0.68 + 0.08, 0.02), mat(0xc9a96e, { metalness: 0.7, roughness: 0.3 }), 0, 0, -0.015));
+    const pins = []; const br = rng('board' + tier); const nn = [2, 6, 8, 10][tier];
+    for (let i = 0; i < nn; i++) { const x = (br() - 0.5) * bw * 0.8, y = (br() - 0.5) * bw * 0.5; board.add(mesh(new T.PlaneGeometry(0.14, 0.1), mat(pick(br, [0xe8dfc8, 0xd8cfb4, 0xcfc6b0])), x, y, 0.025)); pins.push(new T.Vector3(x, y + 0.03, 0.03)); }
+    if (tier >= 1) board.add(new T.Line(new T.BufferGeometry().setFromPoints(pins), new T.LineBasicMaterial({ color: 0xb02a2a })));
+    // 桌子 + 灯
+    const desk = new T.Group(); desk.position.set(0.7, 0, -0.9); add(desk);
+    if (tier === 0) {
+      desk.add(mesh(new T.BoxGeometry(0.8, 0.6, 0.55), mat(0x6a5236), 0, 0.3, 0)); // 木箱当桌子
+      for (let i = 0; i < 3; i++) desk.add(mesh(new T.BoxGeometry(0.82, 0.02, 0.02), mat(0x4a3826), 0, 0.12 + i * 0.2, 0.28));
+      desk.add(mesh(new T.CylinderGeometry(0.16, 0.16, 0.42, 8), mat(0x4a3826), -0.75, 0.21, 0.35)); // 凳子
+      for (let i = 0; i < 3; i++) desk.add(mesh(new T.BoxGeometry(0.22, 0.006, 0.3), mat(0xd8cdb2), -0.1 + i * 0.05, 0.605 + i * 0.006, 0).rotateY(i * 0.3));
+      // 吊着的灯泡
+      add(mesh(new T.CylinderGeometry(0.004, 0.004, 1.5, 3), mat(0x111111), 0.7, 3.2, -0.8));
+      add(mesh(new T.SphereGeometry(0.05, 8, 6), new T.MeshBasicMaterial({ color: 0xffe2a8 }), 0.7, 2.43, -0.8));
+      light(0xffd29a, 1.3, 6, 0.7, 2.35, -0.8, true, 0.25);
+      // 纸箱
+      for (const [x, y, z, w] of [[-2.4, 0.2, -1.6, 0.5], [-2.35, 0.55, -1.6, 0.4], [-1.9, 0.18, -1.7, 0.36]]) add(mesh(new T.BoxGeometry(w, w * 0.75, w * 0.8), mat(0x8a6a44), x, y, z));
+    } else {
+      desk.add(mesh(new T.BoxGeometry(tier === 3 ? 1.9 : 1.6, 0.06, 0.8), mat(tier === 3 ? 0x3a1f12 : 0x4a3020), 0, 0.78, 0));
+      for (const [x, z] of [[-0.75, -0.35], [0.75, -0.35], [-0.75, 0.35], [0.75, 0.35]]) desk.add(mesh(new T.BoxGeometry(0.06, 0.78, 0.06), mat(0x3a2418), x, 0.39, z));
+      desk.add(mesh(new T.BoxGeometry(0.5, 0.7, 0.7), mat(0x3a2418), -0.5, 0.39, 0));
+      desk.add(mesh(new T.CylinderGeometry(0.07, 0.09, 0.03, 10), mat(0x2a4a3a, { metalness: 0.4 }), 0.2, 0.82, 0.3));
+      desk.add(mesh(new T.CylinderGeometry(0.012, 0.012, 0.4, 5), mat(0xb89a5a, { metalness: 0.6 }), 0.2, 1.02, 0.3));
+      desk.add(mesh(new T.ConeGeometry(0.13, 0.12, 10, 1, true), mat(0x2a6a4a, { side: T.DoubleSide, emissive: 0x332200, emissiveIntensity: 0.4 }), 0.2, 1.25, 0.3));
+      light(0xffc27a, 1.55, 7, 0.9, 1.55, -0.6, true, 0.04);
+      for (let i = 0; i < 4; i++) desk.add(mesh(new T.BoxGeometry(0.28, 0.008, 0.36), mat(0xe2d8c0), -0.2 + i * 0.03, 0.815 + i * 0.008, -0.05 + i * 0.02).rotateY(i * 0.15));
+      desk.add(mesh(new T.BoxGeometry(0.4, 0.4, 0.4), mat(0x2a1a10), 0.1, 0.45, 0.65)); // 椅子
+      desk.add(mesh(new T.BoxGeometry(0.4, 0.5, 0.06), mat(0x2a1a10), 0.1, 0.9, 0.85));
+    }
+    if (tier >= 2) desk.add(mesh(new T.BoxGeometry(0.24, 0.12, 0.16), mat(0x1a1a1a), 0.55, 0.87, -0.15)); // 打字机
+    if (tier === 3) { desk.add(mesh(new T.SphereGeometry(0.12, 12, 10), mat(0x3a5a6a), -0.55, 0.98, -0.15)); desk.add(mesh(new T.CylinderGeometry(0.02, 0.06, 0.12, 6), mat(0xc9a96e, { metalness: 0.7 }), -0.55, 0.85, -0.15)); }
+    // 书架
+    if (tier >= 1) {
+      const sh = new T.Group(); sh.position.set(2.2, 0, -1.95); add(sh);
+      const rows = tier === 1 ? 2 : 4, shH = tier === 1 ? 1.2 : 2.4;
+      sh.add(mesh(new T.BoxGeometry(1.3, shH, 0.4), mat(tier === 3 ? 0x2a160c : 0x2e2016), 0, shH / 2, 0));
+      for (let k = 0; k < rows; k++) { let x = -0.55; const rr = rng('shelf' + k); const fill = tier === 1 ? 0.2 : 0.55; while (x < fill) { const w = 0.05 + rr() * 0.07, h = 0.3 + rr() * 0.16; sh.add(mesh(new T.BoxGeometry(w, h, 0.28), mat(pick(rr, [0x6b2a22, 0x2a3a52, 0x3e4a2a, 0x8a6a3a, 0x4a3a5a, 0x5a4a3a])), x + w / 2, 0.3 + k * 0.55 + h / 2, 0.06)); x += w + 0.01; } }
+    }
+    if (tier >= 1) { const rack = new T.Group(); rack.position.set(-2.6, 0, -1.3); add(rack); rack.add(mesh(new T.CylinderGeometry(0.025, 0.025, 1.8, 6), mat(0x2a1d14), 0, 0.9, 0)); rack.add(mesh(new T.CylinderGeometry(0.22, 0.25, 0.04, 8), mat(0x2a1d14), 0, 0.02, 0)); rack.add(mesh(new T.CylinderGeometry(0.2, 0.2, 0.02, 12), mat(0x2a2420), 0, 1.75, 0)); rack.add(mesh(new T.CylinderGeometry(0.1, 0.12, 0.12, 10), mat(0x2a2420), 0, 1.82, 0)); }
+    if (tier >= 2) { const rug = add(mesh(new T.PlaneGeometry(3.2, 2), mat(tier === 3 ? 0x2a0e0e : 0x2e1c18))); rug.rotation.x = -Math.PI / 2; rug.position.set(0.2, 0.004, 0.2); rug.receiveShadow = true; const b = add(mesh(new T.PlaneGeometry(2.9, 1.7), mat(tier === 3 ? 0x3e1616 : 0x3a261c))); b.rotation.x = -Math.PI / 2; b.position.set(0.2, 0.006, 0.2); b.receiveShadow = true; }
+    if (tier >= 2) { add(mesh(new T.CylinderGeometry(0.16, 0.12, 0.3, 8), mat(0x6a4a3a), -2.9, 0.15, -0.5)); for (let i = 0; i < 6; i++) add(mesh(new T.ConeGeometry(0.08, 0.5, 5), mat(0x3a5a2a), -2.9 + Math.cos(i) * 0.08, 0.5, -0.5 + Math.sin(i) * 0.08).rotateZ(Math.cos(i) * 0.4)); }
+    if (tier === 3) {
+      // 吊灯
+      add(mesh(new T.CylinderGeometry(0.006, 0.006, 0.6, 3), mat(0x111111), 0, 3.6, -0.2));
+      const ch = new T.Group(); ch.position.set(0, 3.25, -0.2); add(ch); ch.add(mesh(new T.TorusGeometry(0.3, 0.02, 5, 16), mat(0xc9a96e, { metalness: 0.8, roughness: 0.3 })).rotateX(Math.PI / 2));
+      for (let i = 0; i < 6; i++) ch.add(mesh(new T.SphereGeometry(0.035, 6, 5), new T.MeshBasicMaterial({ color: 0xffe6b0 }), Math.cos(i) * 0.3, 0.04, Math.sin(i) * 0.3));
+      light(0xffdcaa, 0.9, 9, 0, 3.1, -0.2, false, 0.01);
+      // 皮沙发
+      const so = new T.Group(); so.position.set(-3.3, 0, 0.2); so.rotation.y = 1.15; add(so);
+      so.add(mesh(new T.BoxGeometry(1.4, 0.35, 0.6), mat(0x5a2a1a, { roughness: 0.5 }), 0, 0.3, 0)); so.add(mesh(new T.BoxGeometry(1.4, 0.45, 0.15), mat(0x5a2a1a, { roughness: 0.5 }), 0, 0.6, -0.26)); for (const sx of [-1, 1]) so.add(mesh(new T.BoxGeometry(0.15, 0.4, 0.6), mat(0x5a2a1a, { roughness: 0.5 }), sx * 0.72, 0.45, 0));
+      // 壁炉
+      const fp = new T.Group(); fp.position.set(3.35, 0, -0.9); fp.rotation.y = -1.1; add(fp);
+      fp.add(mesh(new T.BoxGeometry(1.3, 1.1, 0.4), mat(0x5a5048), 0, 0.55, 0)); fp.add(mesh(new T.BoxGeometry(0.7, 0.55, 0.42), mat(0x0e0a08), 0, 0.38, 0.01)); fp.add(mesh(new T.BoxGeometry(1.5, 0.08, 0.5), mat(0x3a2418), 0, 1.12, 0));
+      fire = mesh(new T.ConeGeometry(0.15, 0.3, 6), new T.MeshBasicMaterial({ color: 0xff8a3a }), 0, 0.28, 0.1); fp.add(fire);
+      light(0xff8a3a, 1.1, 4, 3.0, 0.5, -0.7, false, 0.3);
+      // 画
+      for (const [x, c] of [[-0.7, 0x4a5a3a], [1.2, 0x3a3a5a]]) { add(mesh(new T.BoxGeometry(0.55, 0.42, 0.03), mat(0xc9a96e, { metalness: 0.7, roughness: 0.3 }), x, 3.05, -2.16)); add(mesh(new T.PlaneGeometry(0.46, 0.33), mat(c), x, 3.05, -2.14)); }
+    }
+    // 设施：档案室 → 档案柜，训练室 → 沙袋，办公室 → 多几把椅子
+    const cabN = (fac && fac.archive) || 0; const cabs = (tier >= 1 ? 1 : 0) + cabN;
+    for (let i = 0; i < cabs; i++) { add(mesh(new T.BoxGeometry(0.5, 1.2, 0.5), mat(0x4a4f4a, { metalness: 0.4, roughness: 0.6 }), -0.4 - i * 0.55, 0.6, -1.9)); for (let j = 0; j < 3; j++) add(mesh(new T.BoxGeometry(0.12, 0.03, 0.02), mat(0xb89a5a, { metalness: 0.7 }), -0.4 - i * 0.55, 0.3 + j * 0.36, -1.64)); }
+    if (fac && fac.gym) { add(mesh(new T.CylinderGeometry(0.004, 0.004, 1.4, 3), mat(0x111111), 3.3, 3.1, 0.6)); add(mesh(new T.CylinderGeometry(0.17, 0.17, 0.75, 10), mat(0x6a2a1a, { roughness: 0.5 }), 3.3, 2.0, 0.6)); }
+    for (let i = 0; i < ((fac && fac.office) || 0); i++) { const c = new T.Group(); c.position.set(-3.1, 0, -1.1 + i * 0.6); c.rotation.y = Math.PI / 2; add(c); c.add(mesh(new T.BoxGeometry(0.38, 0.06, 0.38), mat(0x3a2418), 0, 0.45, 0)); c.add(mesh(new T.BoxGeometry(0.38, 0.45, 0.05), mat(0x3a2418), 0, 0.7, -0.17)); for (const [x, z] of [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]]) c.add(mesh(new T.BoxGeometry(0.03, 0.45, 0.03), mat(0x2a1a10), x, 0.22, z)); }
+  }
+
+  // —— 侦探站位
+  const SPOTS = [[-0.55, -0.15, 0.15], [1.75, -0.45, -0.35], [-1.55, -0.6, 0.35], [0.55, 0.35, -0.05], [-2.4, 0.05, 0.55], [2.45, 0.2, -0.5], [-0.95, 0.75, 0.2], [1.5, 0.75, -0.25]];
+  let people = [];
+  function setDets(dets) {
+    people.forEach((p) => scene.remove(p)); people = [];
+    if (PET) { const d = dets[0]; if (!d) return; const c = makeChar(d); scene.add(c); people.push(c); return; }
+    dets.filter((d) => !d.busy && !d.pending).slice(0, SPOTS.length).forEach((d, i) => {
+      const c = makeChar(d); const s = SPOTS[i]; c.position.set(s[0], 0, s[1]); c.rotation.y = s[2]; scene.add(c); people.push(c);
+    });
+  }
+  if (PET) { const k = new T.DirectionalLight(0xffd6a0, 0.9); k.position.set(1.5, 2.5, 3); scene.add(k); const r2 = new T.DirectionalLight(0x7f9fd8, 0.5); r2.position.set(-2, 2, -1.5); scene.add(r2); hemi.intensity = 0.7; }
+  else buildRoom(1, {});
+
+  // —— 头像与人物卡：单独的小渲染器
+  const pr = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); pr.setPixelRatio(1); pr.outputEncoding = T.sRGBEncoding;
+  const ps = new T.Scene(); ps.add(new T.HemisphereLight(0xc8d4ee, 0x3a2a20, 0.75));
+  const key = new T.DirectionalLight(0xffd6a0, 0.95); key.position.set(1.2, 2.2, 2); ps.add(key);
+  const rim = new T.DirectionalLight(0x7f9fd8, 0.6); rim.position.set(-2, 2, -1.5); ps.add(rim);
+  const pc = new T.PerspectiveCamera(30, 1, 0.1, 10);
+  function shots(dets) {
+    const face = {}, fig = {};
+    for (const d of dets) {
+      if (d.pending) continue;
+      const c = makeChar(d); c.rotation.y = -0.35; ps.add(c);
+      const y = 1.47 * c.scale.y;
+      pr.setSize(160, 160); pc.aspect = 1; pc.updateProjectionMatrix(); pc.position.set(0.3, y + 0.08, 1.6); pc.lookAt(0, y - 0.04, 0);
+      pr.render(ps, pc); face[d.id] = pr.domElement.toDataURL('image/png');
+      pr.setSize(180, 260); pc.aspect = 180 / 260; pc.updateProjectionMatrix(); pc.position.set(0.55, 1.1, 3.35); pc.lookAt(0, 0.9, 0);
+      c.userData.arms[0].rotation.z = -0.25;
+      pr.render(ps, pc); fig[d.id] = pr.domElement.toDataURL('image/png');
+      ps.remove(c);
+    }
+    return { face, fig };
+  }
+
+  // —— 动画
+  let mx = 0, my = 0; addEventListener('pointermove', (e) => { mx = e.clientX / W() - 0.5; my = e.clientY / H() - 0.5; });
+  const clock = new T.Clock(); let visible = true; document.addEventListener('visibilitychange', () => { visible = !document.hidden; });
+  function frame() {
+    requestAnimationFrame(frame); if (!visible) return;
+    const t = clock.getElapsedTime();
+    if (PET) {
+      cam.position.set(0.5, 1.15, 4.4); cam.lookAt(0, 0.9, 0);
+      const p = people[0];
+      if (p) { const u = p.userData; p.position.y = Math.abs(Math.sin(t * 2.2)) * 0.04; p.rotation.y = -0.25 + Math.sin(t * 0.6) * 0.35; u.head.rotation.z = Math.sin(t * 1.3) * 0.08;
+        const w = (t % 6) < 1.4; u.arms[1].rotation.z = w ? -2.4 + Math.sin(t * 12) * 0.35 : 0.08; u.arms[1].rotation.x = w ? 0 : -0.35; }
+    } else {
+      cam.position.set(Math.sin(t * 0.07) * 0.3 + mx * 0.7, 2.3 - my * 0.35, 6.1); cam.lookAt(0, 1.15, -0.8);
+      for (const f of flick) f.l.intensity = f.base + Math.sin(t * 13) * 0.03 * (1 + f.jit * 4) + (Math.random() < 0.004 + f.jit * 0.02 ? -f.base * 0.5 : 0);
+      if (rain) { const a = rain.geometry.attributes.position, h = rain.userData.h / 2; for (let i = 0; i < RN; i++) { let y = a.getY(i * 2) - 0.03; if (y < -h) y += h * 2; a.setY(i * 2, y); a.setY(i * 2 + 1, y - 0.07); } a.needsUpdate = true; }
+      if (fire) fire.scale.set(1 + Math.sin(t * 9) * 0.1, 1 + Math.sin(t * 7) * 0.2, 1);
+      for (const p of people) { const u = p.userData; u.body.position.y = Math.sin(t * 1.6 + u.phase) * 0.008; u.head.rotation.y = Math.sin(t * 0.4 + u.phase) * 0.35; u.head.rotation.x = Math.sin(t * 0.7 + u.phase) * 0.05; }
+    }
+    renderer.render(scene, cam);
+  }
+  frame();
+  addEventListener('resize', () => { renderer.setSize(W(), H()); cam.aspect = W() / H(); cam.updateProjectionMatrix(); });
+
+  addEventListener('message', (e) => {
+    const m = e.data || {}; if (e.origin !== location.origin) return;
+    if (m.type === 'room' && !PET) buildRoom(m.level || 1, m.fac || {});
+    if (m.type === 'dets' && Array.isArray(m.dets)) {
+      setDets(m.dets);
+      if (!PET) try { const s = shots(m.dets); parent.postMessage({ type: 'portraits', map: s.face, figs: s.fig }, location.origin); } catch (err) { }
+    }
+  });
+  try { parent.postMessage({ type: 'ready' }, location.origin); } catch (e) { }
+  // 单独打开（调试）：?demo=1&lv=5 放几个随机侦探
+  if (/demo=1/.test(location.search)) { const lv = Number((location.search.match(/lv=(\d+)/) || [])[1] || 1); if (!PET) buildRoom(lv, { archive: lv > 4 ? 2 : 0, gym: lv > 6 ? 1 : 0, office: lv > 3 ? 1 : 0 }); const ds = ['a', 'b', 'c', 'd', 'e', 'f'].map((x, i) => ({ id: 'demo' + x + i, school: ['rookie', 'logic', 'insight', 'occult', 'action', 'logic'][i] })); setDets(PET ? ds.slice(1, 2) : ds); }
+})();
+</script>
+</body></html>

@@ -1,9 +1,9 @@
 'use client';
 // 侦探社：派案、看报告、养侦探、升设施。离线进度由服务端打开时补算，这里只负责显示和倒计时。
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getClientLang } from '@/lib/i18n';
 import Icon from '@/components/Icon';
-import { ATTRS, ATTR_NAME, SCHOOLS, SCHOOL_LINK, FAC, TRAIN_COST, REP_LV, RECRUIT_EVERY, MAX_LV, type Attr, type School } from '@/lib/agency/data';
+import { ATTRS, ATTR_NAME, SCHOOLS, SCHOOL_LINK, FAC, TRAIN_COST, REP_LV, RECRUIT_AT, MAX_LV, type Attr, type School } from '@/lib/agency/data';
 import { chance, teamMax } from '@/lib/agency/engine';
 
 const GOLD = '#c9a96e';
@@ -32,7 +32,18 @@ export default function AgencyClient() {
   const [fresh, setFresh] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [pt, setPt] = useState<Record<string, string>>({});
+  const [fig, setFig] = useState<Record<string, string>>({});
+  const frame = useRef<HTMLIFrameElement | null>(null);
   const L = (zh: string, e: string) => (en ? e : zh);
+  // 3D 事务所：把侦探名单发给 iframe，它画场景并回传每个侦探的 3D 头像
+  const detKey = A ? JSON.stringify(A.dets.map((d: any) => [d.id, d.school, !!d.busy, !!d.pending, d.look || null])) : '';
+  const post = useCallback(() => { if (!A || !frame.current?.contentWindow) return; frame.current.contentWindow.postMessage({ type: 'room', level: A.level, fac: A.fac }, location.origin); frame.current.contentWindow.postMessage({ type: 'dets', dets: A.dets.map((d: any) => ({ id: d.id, school: d.school, busy: !!d.busy, pending: !!d.pending, look: d.look })) }, location.origin); }, [detKey, A?.level, A?.fac?.archive, A?.fac?.office, A?.fac?.gym]); // eslint-disable-line
+  useEffect(() => { post(); }, [post]);
+  useEffect(() => {
+    const on = (e: MessageEvent) => { if (e.origin !== location.origin) return; if (e.data?.type === 'ready') post(); if (e.data?.type === 'portraits') { setPt((p) => ({ ...p, ...e.data.map })); if (e.data.figs) setFig((p) => ({ ...p, ...e.data.figs })); } };
+    addEventListener('message', on); return () => removeEventListener('message', on);
+  }, [post]);
 
   const take = (j: any) => { if (j?.agency) { setA(j.agency); setSkew(j.agency.now - Date.now()); } };
   const load = useCallback(async (e: boolean) => {
@@ -82,6 +93,13 @@ export default function AgencyClient() {
       <div aria-hidden className="fixed inset-0 -z-10" style={{ background: 'radial-gradient(90% 60% at 50% 0%, rgba(201,169,110,.12), transparent 60%), #0c0d10' }} />
       <a href="/play" className="fixed left-3 z-30 h-8 px-3 rounded-full flex items-center text-[12.5px] text-parchment/70 border border-white/10 bg-ink/60 backdrop-blur" style={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}>← {L('大厅', 'Hall')}</a>
       <div className="w-full max-w-xl mx-auto px-5 space-y-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 60px)' }}>
+
+        {/* 3D 事务所：空闲的侦探站在屋里，出门办案的不在 */}
+        <div className="relative -mx-5 sm:mx-0 h-[230px] sm:h-[260px] sm:rounded-2xl overflow-hidden border-y sm:border border-white/[0.06]" style={{ background: 'linear-gradient(#141619, #0c0d10)' }}>
+          <iframe ref={frame} src="/agency3d.html" title="agency" className="absolute inset-0 w-full h-full" style={{ border: 0, pointerEvents: 'auto' }} onLoad={post} />
+          <div className="absolute inset-x-0 bottom-0 h-16 pointer-events-none" style={{ background: 'linear-gradient(transparent, #0c0d10)' }} />
+          {A.active.length > 0 && <div className="absolute right-3 bottom-3 text-[11.5px] text-parchment/60 pointer-events-none">{L(`${A.active.reduce((n: number, c: any) => n + (c.team || []).length, 0)} 人外出办案`, `${A.active.reduce((n: number, c: any) => n + (c.team || []).length, 0)} out on cases`)}</div>}
+        </div>
 
         {/* 头部 */}
         <header className="space-y-3">
@@ -158,22 +176,22 @@ export default function AgencyClient() {
         <section className="space-y-2">
           <div className="flex items-center justify-between"><H>{L('侦探', 'Detectives')}</H><span className="text-[12px] text-parchment/45">{dets.length} / {A.cap}</span></div>
           <div className="grid grid-cols-2 gap-2">
-            {dets.map((d) => <DetCard key={d.id} d={d} en={en} now={now} A={A} onClick={() => setDet(d)} />)}
+            {dets.map((d) => <DetCard key={d.id} d={d} en={en} now={now} A={A} pic={pt[d.id]} body={fig[d.id]} onClick={() => setDet(d)} />)}
           </div>
         </section>
 
         {/* 招募指南 */}
         <section className="space-y-2">
           <H>{L('怎么招到新侦探', 'How to recruit')}</H>
-          <p className="text-[12.5px] text-parchment/55 leading-relaxed">{L(`你在谜夜玩完的每一局都会算数：第一次玩某种游戏就会招到一名从那局里走出来的侦探，之后每玩 ${RECRUIT_EVERY} 局再来一个；其余的局给他们加经验。要真正参与、打到结局才算，每种每天最多算 4 局。`, `Every game you finish on MystNight counts: your first game of a kind brings a detective straight out of that story, then one more every ${RECRUIT_EVERY} games; the rest give them XP. You have to really play to the end, up to 4 games of each kind a day.`)}</p>
+          <p className="text-[12.5px] text-parchment/55 leading-relaxed">{L(`你在谜夜玩完的每一局都会算数：每局都给这一派的侦探加经验；同一种玩法累计玩到 ${RECRUIT_AT.slice(0, 4).join('、')}… 局时，会有一名从你玩过的故事里走出来的侦探上门。要真正参与、打到结局才算，每种每天最多算 4 局。`, `Every game you finish on MystNight counts: each one gives XP to detectives of that school, and when you reach ${RECRUIT_AT.slice(0, 4).join(', ')}… games of a kind, someone from one of your stories walks in to join. You have to really play to the end, up to 4 games of each kind a day.`)}</p>
           {(['logic', 'insight', 'occult', 'action'] as const).map((s) => {
-            const S = SCHOOLS[s]; const k = tally[s] || 0; const nextIn = k === 0 ? 1 : RECRUIT_EVERY - (k % RECRUIT_EVERY);
+            const S = SCHOOLS[s]; const k = tally[s] || 0; const at = A.nextAt?.[s]; const nextIn = at == null ? null : Math.max(1, at - k);
             return (
               <a key={s} href={SCHOOL_LINK[s].href} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 hover:border-white/25">
                 <span className="w-2 h-8 rounded-full shrink-0" style={{ background: S.color }} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13.5px] text-[#efe6d2]">{en ? S.en : S.zh} <span className="text-parchment/45 text-[12px]">· {ATTR_NAME[primary(s)][en ? 1 : 0]}</span></span>
-                  <span className="block text-[12px] text-parchment/55">{en ? SCHOOL_LINK[s].en : SCHOOL_LINK[s].zh} · {L(`再玩 ${nextIn} 局招一名`, `${nextIn} more to recruit`)}</span>
+                  <span className="block text-[12px] text-parchment/55">{en ? SCHOOL_LINK[s].en : SCHOOL_LINK[s].zh} · {nextIn == null ? L('已招满', 'All recruited') : L(`已玩 ${k} 局 · 再玩 ${nextIn} 局有人上门`, `${k} played · ${nextIn} more for a new recruit`)}</span>
                 </span>
                 <span className="text-parchment/40">›</span>
               </a>
@@ -209,7 +227,7 @@ export default function AgencyClient() {
       {freshDets.length > 0 && (
         <Sheet onClose={() => setFresh([])}>
           <div className="text-[11px] tracking-[.2em] text-[#e6c76e]">{L('新侦探加入', 'NEW DETECTIVE')}</div>
-          {freshDets.map((d: any) => <DetFull key={d.id} d={d} en={en} />)}
+          {freshDets.map((d: any) => <DetFull key={d.id} d={d} en={en} pic={pt[d.id]} body={fig[d.id]} />)}
           <button onClick={() => setFresh([])} className="w-full h-11 rounded-full text-[14px] text-ink font-semibold" style={{ background: GOLD }}>{L('欢迎', 'Welcome aboard')}</button>
         </Sheet>
       )}
@@ -263,7 +281,7 @@ export default function AgencyClient() {
       {/* 侦探详情 */}
       {det && (() => { const d = byId(det.id) || det; return (
         <Sheet onClose={() => setDet(null)}>
-          <DetFull d={d} en={en} />
+          <DetFull d={d} en={en} pic={pt[d.id]} body={fig[d.id]} />
           <div className="text-[12px] text-parchment/55">{L('经验', 'XP')} {d.xp} / {d.need}{d.lv >= MAX_LV ? L('（满级）', ' (max)') : ''}</div>
           <div className="flex gap-2">
             <button disabled={busy || A.cash < TRAIN_COST || d.lv >= MAX_LV || d.pending} onClick={() => act({ act: 'train', id: d.id })} className="flex-1 h-10 rounded-full text-[13px] border border-[#e6c76e]/40 text-[#e6c76e] disabled:opacity-35">{L(`训练（${TRAIN_COST} 赏金）`, `Train (${TRAIN_COST})`)}</button>
@@ -289,13 +307,21 @@ function Sheet({ children, onClose }: { children: React.ReactNode; onClose: () =
   );
 }
 
-function DetCard({ d, en, now, A, onClick }: any) {
+function Face({ d, pic, size }: { d: any; pic?: string; size: number }) {
+  const S = SCHOOLS[d.school as School];
+  return <span className="rounded-full shrink-0 flex items-center justify-center font-semibold text-ink overflow-hidden" style={{ width: size, height: size, background: S.color, fontSize: size * 0.4 }}>{pic ? <img src={pic} alt="" className="w-full h-full object-cover" /> : d.pending ? '…' : String(d.name).slice(0, 1)}</span>;
+}
+
+function DetCard({ d, en, now, A, onClick, pic, body }: any) {
   const S = SCHOOLS[d.school as School];
   const c = d.busy ? A.active.find((x: any) => x.id === d.busy) : null;
   return (
-    <button onClick={onClick} className="text-left rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 hover:border-white/25">
-      <div className="flex items-center gap-2">
-        <span className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-[13px] font-semibold text-ink" style={{ background: S.color }}>{d.pending ? '…' : String(d.name).slice(0, 1)}</span>
+    <button onClick={onClick} className="text-left rounded-xl border border-white/10 bg-white/[0.03] px-3 pb-2.5 pt-0 hover:border-white/25 overflow-hidden">
+      <div className="-mx-3 h-[120px] relative flex items-end justify-center" style={{ background: `radial-gradient(70% 80% at 50% 85%, ${S.color}40, transparent 70%)` }}>
+        {body ? <img src={body} alt="" className={`h-[118px] w-auto ${c ? 'opacity-35 grayscale' : ''}`} /> : <span className="mb-6"><Face d={d} pic={pic} size={52} /></span>}
+        {c && <span className="absolute top-2 left-0 right-0 text-center text-[11px] text-[#e6c76e]">{en ? 'Out on a case' : '外出办案'}</span>}
+      </div>
+      <div className="flex items-center gap-2 mt-1">
         <span className="min-w-0"><span className="block text-[13.5px] text-[#efe6d2] truncate">{d.pending ? (en ? 'Arriving…' : '正在赶来…') : d.name}</span><span className="block text-[11px] text-parchment/50">{en ? S.en : S.zh} · Lv{d.lv}{d.focus && d.school !== 'rookie' ? ' ★' : ''}</span></span>
       </div>
       <div className="grid grid-cols-4 gap-1 mt-2 text-center">
@@ -307,12 +333,12 @@ function DetCard({ d, en, now, A, onClick }: any) {
   );
 }
 
-function DetFull({ d, en }: { d: any; en: boolean }) {
+function DetFull({ d, en, pic, body }: { d: any; en: boolean; pic?: string; body?: string }) {
   const S = SCHOOLS[d.school as School];
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-3">
-        <span className="w-12 h-12 rounded-full shrink-0 flex items-center justify-center text-[18px] font-semibold text-ink" style={{ background: S.color }}>{String(d.name).slice(0, 1)}</span>
+        {body ? <span className="w-[72px] h-[104px] shrink-0 rounded-xl flex items-end justify-center overflow-hidden" style={{ background: `radial-gradient(70% 80% at 50% 85%, ${S.color}40, transparent 70%)` }}><img src={body} alt="" className="h-[102px] w-auto" /></span> : <Face d={d} pic={pic} size={64} />}
         <div className="min-w-0"><div className="font-serif text-[18px] text-[#f3ead6]">{d.name}</div><div className="text-[12px] text-parchment/55">{en ? S.en : S.zh} · Lv{d.lv}</div></div>
       </div>
       {d.origin?.title && <div className="text-[12px] text-[#e6c76e]/85">{en ? 'From: ' : '来历：'}{en ? S.from[1] : S.from[0]}《{d.origin.title}》</div>}

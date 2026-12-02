@@ -16,11 +16,14 @@ async function load(admin: any, userId: string, en: boolean) {
 }
 async function save(admin: any, userId: string, A: E.Agency, stamp: string | null) {
   const now = new Date().toISOString();
+  // next_done = 最早一个案子办完的时间，给提醒邮件用；seen_at = 玩家最后一次打开
+  const ends = A.active.map((c) => c.end || 0).filter(Boolean);
+  const extra = { next_done: ends.length ? new Date(Math.min(...ends)).toISOString() : null, seen_at: now };
   if (!stamp) {
-    const { error } = await admin.from('agencies').insert({ user_id: userId, state: A, updated_at: now });
+    const { error } = await admin.from('agencies').insert({ user_id: userId, state: A, updated_at: now, ...extra });
     return !error;
   }
-  const { data, error } = await admin.from('agencies').update({ state: A, updated_at: now }).eq('user_id', userId).eq('updated_at', stamp).select('user_id');
+  const { data, error } = await admin.from('agencies').update({ state: A, updated_at: now, ...extra }).eq('user_id', userId).eq('updated_at', stamp).select('user_id');
   return !error && (data || []).length > 0;
 }
 

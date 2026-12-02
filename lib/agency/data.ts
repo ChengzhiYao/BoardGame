@@ -45,7 +45,9 @@ export const TRAIN_COST = 50;
 // 每局给的经验基数
 export const CREDIT_XP: Record<School, number> = { rookie: 0, logic: 60, insight: 90, occult: 120, action: 110 };
 export const DAILY_CAP = 4; // 每个流派每天最多算几局
-export const RECRUIT_EVERY = 4; // 同流派第 1 局招人，之后每 4 局再招一个
+// 招人要靠多玩：同一流派累计玩到这些局数时各招一名（第 1 名要 3 局，越往后越难）
+export const RECRUIT_AT = [3, 8, 15, 25, 40, 60];
+export const nextRecruitAt = (recruited: number) => RECRUIT_AT.at(recruited);
 
 // —— 案件词库（地点 × 事件，按主属性分）
 export const PLACES: [string, string][] = [
@@ -64,17 +66,19 @@ export const EVENTS: Record<Attr, [string, string][]> = {
 // 起始侦探（不用模型生成）
 export const STARTERS = (en: boolean) => [
   {
-    id: 's1', school: 'rookie' as School,
+    id: 's1', school: 'rookie' as School, look: { sex: 'm', age: 'old', hat: 'fedora', glasses: 'none', beard: 'mustache', hair: 'gray', outfit: 'trench' } as Look,
     name: en ? 'Walt Harper' : '老周',
     bio: en ? 'Thirty years on the force, retired with a bad knee and a worse temper. Took this job because the pension is a joke.' : '干了三十年刑警，退休时带着一条伤腿和一肚子脾气。来侦探社是因为退休金实在不够花。',
     quirk: en ? 'Writes everything in a pocket notebook, never reads it again.' : '什么都记在随身小本上，但从来不翻。',
     line: en ? 'Seen worse. Not by much.' : '比这更糟的我也见过。没糟多少。',
   },
   {
-    id: 's2', school: 'rookie' as School,
+    id: 's2', school: 'rookie' as School, look: { sex: 'f', age: 'young', hat: 'none', glasses: 'round', beard: 'none', hair: 'black', outfit: 'sweater', style: 'bob' } as Look,
     name: en ? 'Ivy Lin' : '小林',
     bio: en ? 'A law student who answered the "help wanted" sign by mistake and never left. Fast, nosy, and terrible at keeping secrets.' : '法学院学生，本来是来问路的，结果就留下来打杂了。手脚快、好奇心重，嘴巴不太严。',
     quirk: en ? 'Can’t walk past a closed drawer without opening it.' : '看到关着的抽屉就忍不住要拉开看看。',
     line: en ? 'Wait — can I look?' : '等一下，让我看看！',
   },
 ];
+
+export type Look = { sex?: 'm' | 'f'; age?: 'young' | 'mid' | 'old'; hat?: string; glasses?: string; beard?: string; hair?: string; outfit?: string; style?: string };

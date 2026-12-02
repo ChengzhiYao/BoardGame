@@ -19,16 +19,18 @@ export async function makePersona(admin: any, userId: string, d: Det, en: boolea
   const S = SCHOOLS[d.school];
   try {
     const { data } = await callLLMJson<any>({
-      tier: 'aux', temperature: 0.9, maxTokens: 700, retry: true,
+      tier: 'aux', temperature: 0.9, maxTokens: 900, retry: true,
       system: useEn
-        ? `You create a detective for a 1920s detective-agency game. The detective comes from a game the player just finished. They are ${ROLE[mode]?.[1]} Ground the backstory in the actual events below (names, places, what happened), but don't spoil the twist outright. Keep it to the game's own original characters — no real people, no famous fictional characters. Return JSON: {"name": short name, "bio": 2 sentences, under 60 words, how they came from that story to the agency, "quirk": one odd habit or scar, under 15 words, "line": their catchphrase, under 12 words}.`
-        : `你在为一个 1920 年代侦探社经营游戏创造一名侦探。他来自玩家刚刚玩完的一局游戏，是${ROLE[mode]?.[0]}背景要扎根在下面这局的真实内容里（人名、地点、发生了什么），但不要直接剧透核心反转。只用这局游戏里的原创人物，不要用真实人物或知名作品的角色。返回 JSON：{"name": 名字（2-4 个字，可以是外号）, "bio": 两句话、60 字以内，说他怎么从那个故事来到侦探社, "quirk": 一个怪癖或后遗症，15 字以内, "line": 口头禅，12 字以内}。`,
+        ? `You create a detective for a 1920s detective-agency game. The detective comes from a game the player just finished. They are ${ROLE[mode]?.[1]} Ground the backstory in the actual events below (names, places, what happened), but don't spoil the twist outright. Keep it to the game's own original characters — no real people, no famous fictional characters. Return JSON: {"name": short name, "bio": 2 sentences, under 60 words, how they came from that story to the agency, "quirk": one odd habit or scar, under 15 words, "line": their catchphrase, under 12 words, "look": {"sex": "m"|"f", "age": "young"|"mid"|"old", "hat": "fedora"|"cap"|"bowler"|"cloche"|"beret"|"none", "glasses": "none"|"round"|"monocle", "beard": "none"|"mustache"|"full"|"goatee"|"stubble", "hair": "black"|"brown"|"chestnut"|"blond"|"red"|"gray"|"white", "outfit": "trench"|"suit"|"vest"|"dress"|"sweater"} matching who they are}.`
+        : `你在为一个 1920 年代侦探社经营游戏创造一名侦探。他来自玩家刚刚玩完的一局游戏，是${ROLE[mode]?.[0]}背景要扎根在下面这局的真实内容里（人名、地点、发生了什么），但不要直接剧透核心反转。只用这局游戏里的原创人物，不要用真实人物或知名作品的角色。返回 JSON：{"name": 名字（2-4 个字，可以是外号）, "bio": 两句话、60 字以内，说他怎么从那个故事来到侦探社, "quirk": 一个怪癖或后遗症，15 字以内, "line": 口头禅，12 字以内, "look": {"sex": "m"|"f", "age": "young"|"mid"|"old", "hat": "fedora"|"cap"|"bowler"|"cloche"|"beret"|"none", "glasses": "none"|"round"|"monocle", "beard": "none"|"mustache"|"full"|"goatee"|"stubble", "hair": "black"|"brown"|"chestnut"|"blond"|"red"|"gray"|"white", "outfit": "trench"|"suit"|"vest"|"dress"|"sweater"}（外形要和人设对得上，枚举值照抄英文）}。`,
       messages: [{ role: 'user', content: `${useEn ? 'Game' : '游戏'}：${ctx.title}\n${ctx.text || (useEn ? '(no details)' : '（没有细节）')}` }],
     });
     d.name = String(data?.name || '').slice(0, 24) || fallback(d, useEn).name;
     d.bio = String(data?.bio || '').slice(0, 200) || fallback(d, useEn).bio;
     d.quirk = String(data?.quirk || '').slice(0, 60);
     d.line = String(data?.line || '').slice(0, 50);
+    const lk = data?.look || {}; const one = (v: any, xs: string[]) => (xs.includes(String(v)) ? String(v) : undefined);
+    d.look = { sex: one(lk.sex, ['m', 'f']) as any, age: one(lk.age, ['young', 'mid', 'old']) as any, hat: one(lk.hat, ['fedora', 'cap', 'bowler', 'cloche', 'beret', 'none']), glasses: one(lk.glasses, ['none', 'round', 'monocle']), beard: one(lk.beard, ['none', 'mustache', 'full', 'goatee', 'stubble']), hair: one(lk.hair, ['black', 'brown', 'chestnut', 'blond', 'red', 'gray', 'white']), outfit: one(lk.outfit, ['trench', 'suit', 'vest', 'dress', 'sweater']) };
   } catch {
     Object.assign(d, fallback(d, useEn));
   }

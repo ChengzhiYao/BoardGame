@@ -37,3 +37,12 @@ for (let day = 1; day <= 30; day++) {
     console.log(`day ${day}: 事务所Lv${agencyLevel(A.rep)} rep ${A.rep} cash ${A.cash} 设施 ${JSON.stringify(A.fac)} 侦探 ${A.dets.map((d) => d.school[0] + d.lv).join(' ')} 进行中 ${A.active.length} 僵局 ${A.stuck.length} 近报告成功 ${ok}/${A.reports.length}`);
   }
 }
+// 长廊：按这个玩家的侦探，从第 1 关推一周能到哪
+import { advanceTrail, stageOf, top3 } from '../lib/agency/trail';
+{
+  const B: any = JSON.parse(JSON.stringify(A)); B.trail = undefined; const t0 = Date.UTC(2026, 11, 7, 5);
+  advanceTrail(B, '2026-12-07', t0); advanceTrail(B, '2026-12-07', t0 + 7 * 86400e3);
+  const st = stageOf('2026-12-07', B.trail.stage);
+  console.log(`长廊（用第 30 天的阵容跑一整周）：到第 ${B.trail.stage} 关，卡在 ${st.attrs.join('+')} 需要 ${st.need}，现有 ${st.attrs.map((a: any) => top3(B, a)).join('/')}`);
+  const C: any = E.newAgency(false, t0); advanceTrail(C, '2026-12-07', t0); advanceTrail(C, '2026-12-07', t0 + 7 * 86400e3); console.log(`只有两个元老：第 ${C.trail.stage} 关`);
+}

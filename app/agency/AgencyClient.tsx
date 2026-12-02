@@ -7,6 +7,7 @@ import { ATTRS, ATTR_NAME, SCHOOLS, SCHOOL_LINK, FAC, TRAIN_COST, REP_LV, RECRUI
 import { chance, teamMax } from '@/lib/agency/engine';
 import { blip, loadBlips } from '@/lib/agency/blip';
 import { TITLES } from '@/lib/agency/cup';
+import { stageOf, top3 } from '@/lib/agency/trail';
 
 const GOLD = '#c9a96e';
 const OK: Record<string, [string, string, string]> = {
@@ -39,6 +40,9 @@ export default function AgencyClient() {
   const [rank, setRank] = useState<any>(null);
   const [squad, setSquad] = useState<string[] | null>(null);
   const [rankTab, setRankTab] = useState<'cup' | 'all'>('cup');
+  const [map, setMap] = useState<any>(null);
+  const [mapOpen, setMapOpen] = useState(false);
+  const cupRef = useRef<HTMLDivElement | null>(null);
   const frame = useRef<HTMLIFrameElement | null>(null);
   const L = (zh: string, e: string) => (en ? e : zh);
   // 3D 事务所：把侦探名单发给 iframe，它画场景并回传每个侦探的 3D 头像
@@ -103,6 +107,10 @@ export default function AgencyClient() {
         <div className="relative -mx-5 sm:mx-0 h-[230px] sm:h-[260px] sm:rounded-2xl overflow-hidden border-y sm:border border-white/[0.06]" style={{ background: 'linear-gradient(#141619, #0c0d10)' }}>
           <iframe ref={frame} src="/agency3d.html" title="agency" className="absolute inset-0 w-full h-full" style={{ border: 0, pointerEvents: 'auto' }} onLoad={post} />
           <div className="absolute inset-x-0 bottom-0 h-16 pointer-events-none" style={{ background: 'linear-gradient(transparent, #0c0d10)' }} />
+          <div className="absolute right-3 top-3 flex gap-1.5">
+            <button onClick={() => { setMapOpen(true); fetch(`/api/agency/trail?lang=${en ? 'en' : 'zh'}`).then((r) => r.json()).then(setMap).catch(() => {}); }} className="h-8 px-3 rounded-full text-[12.5px] text-[#efe6d2] border border-white/20 bg-black/45 backdrop-blur">🗺 {L('地图', 'Map')}</button>
+            <button onClick={() => cupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="h-8 px-3 rounded-full text-[12.5px] text-[#efe6d2] border border-white/20 bg-black/45 backdrop-blur">🏆 {L('排行', 'Ranks')}</button>
+          </div>
           {A.active.length > 0 && <div className="absolute right-3 bottom-3 text-[11.5px] text-parchment/60 pointer-events-none">{L(`${A.active.reduce((n: number, c: any) => n + (c.team || []).length, 0)} 人外出办案`, `${A.active.reduce((n: number, c: any) => n + (c.team || []).length, 0)} out on cases`)}</div>}
         </div>
 
@@ -128,6 +136,22 @@ export default function AgencyClient() {
             <div className="text-[11px] text-parchment/40 mt-1">{L('办案和玩局都涨声望；等级越高，案子越难、赏金越高', 'Cases and games both earn rep; higher level brings harder, better-paid cases')}</div>
           </div>
         </header>
+
+        {/* 悬案长廊：赛季闯关 */}
+        {A.trail && (() => {
+          const st = stageOf(A.trail.season, A.trail.stage);
+          const have = st.attrs.map((a: Attr) => top3(A, a)); const ok = have.every((h: number) => h >= st.need);
+          const left = A.trail.at + st.mins * 60e3 - now; const pct = ok ? Math.max(0, Math.min(100, (1 - left / (st.mins * 60e3)) * 100)) : 0;
+          return (
+            <button onClick={() => { setMapOpen(true); fetch(`/api/agency/trail?lang=${en ? 'en' : 'zh'}`).then((r) => r.json()).then(setMap).catch(() => {}); }} className="w-full text-left rounded-xl border border-[#7fb8d8]/30 bg-[#7fb8d8]/[0.05] px-4 py-3">
+              <div className="flex justify-between items-baseline gap-2"><span className="text-[11px] tracking-[.2em] text-[#a9d3ea]">{L('悬案长廊 · 本周赛季', 'CASE TRAIL · THIS SEASON')}</span><span className="text-[12px] text-parchment/50">{L('看地图 ›', 'Map ›')}</span></div>
+              <div className="font-serif text-[17px] text-[#efe6d2] mt-1">{en ? st.titleEn : st.title}{st.boss && <span className="ml-2 text-[11px] text-[#e8a87c] align-middle">BOSS</span>}</div>
+              <div className="flex flex-wrap gap-x-3 text-[12.5px] mt-1">{st.attrs.map((a: Attr, i: number) => <span key={a} style={{ color: have[i] >= st.need ? '#8fd3b8' : '#e8a87c' }}>{ATTR_NAME[a][en ? 1 : 0]} {have[i]}/{st.need}</span>)}<span className="text-parchment/45">{L('（最强 3 人加起来）', '(top 3 combined)')}</span></div>
+              {ok ? <><div className="h-1.5 rounded-full bg-white/10 mt-2 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: '#7fb8d8' }} /></div><div className="text-[11.5px] text-parchment/50 mt-1">{L(`正在破解 · ${fmtLeft(left, en)}后进入下一关`, `Working on it · next stage in ${fmtLeft(left, en)}`)}</div></>
+                : <div className="text-[12px] text-[#e8a87c] mt-1.5">{L('卡关了：侦探实力不够。去玩几局对应的游戏，招更强的侦探、给他们加经验，就能接着往前破。', 'Stuck: your detectives aren’t strong enough. Play the matching games to recruit and level them up, then they’ll push on.')}</div>}
+            </button>
+          );
+        })()}
 
         {/* 进行中 */}
         {A.active.length > 0 && (
@@ -190,7 +214,7 @@ export default function AgencyClient() {
         </section>
 
         {/* 雾港侦探杯 + 排行 */}
-        <section className="space-y-2">
+        <section ref={cupRef} className="space-y-2 scroll-mt-16">
           <div className="flex items-center justify-between">
             <H>{L('雾港侦探杯', 'FOG HARBOR CUP')}</H>
             <div className="flex gap-1 text-[12px]">
@@ -341,6 +365,9 @@ export default function AgencyClient() {
         </Sheet>
       ); })()}
 
+      {/* 悬案长廊地图 */}
+      {mapOpen && <Sheet onClose={() => setMapOpen(false)}><TrailMap m={map} en={en} /></Sheet>}
+
       {toast && <div className="fixed left-1/2 -translate-x-1/2 bottom-8 z-[60] px-4 py-2 rounded-full bg-[#1a1b20] border border-white/10 text-[13px] text-parchment/90">{toast}</div>}
     </main>
   );
@@ -410,6 +437,40 @@ function ReportRow({ r, en, byId, quote }: any) {
       <div className="flex justify-between gap-2 text-[13px]"><span className="truncate text-[#efe6d2]">{en ? r.titleEn : r.title}</span><span className="shrink-0" style={{ color: k[2] }}>{en ? k[1] : k[0]}</span></div>
       <div className="text-[11.5px] text-parchment/50 mt-0.5">{r.cash ? `+${r.cash} ` : ''}{r.rep ? `${en ? 'rep' : '声望'} +${r.rep} ` : ''}{r.xp ? `${en ? 'XP' : '经验'} +${r.xp}` : ''}{r.ok === 'stuck' ? (en ? 'Waiting for you to step in' : '等你亲自出手') : ''}</div>
       {quote && lead?.line && <div className="text-[12px] text-parchment/60 italic mt-1">{lead.name}：「{lead.line}」</div>}
+    </div>
+  );
+}
+
+// 长廊地图：一条蛇形长路，每行 10 关（行尾是 Boss），所有侦探社按所在关卡标在路上
+function TrailMap({ m, en }: { m: any; en: boolean }) {
+  const L = (zh: string, e: string) => (en ? e : zh);
+  const box = useRef<HTMLDivElement | null>(null);
+  const meStage = m?.me?.stage || 1;
+  const maxStage = Math.max(meStage + 15, ...(m?.list || []).map((x: any) => x.stage)) ;
+  const rows = Math.ceil(maxStage / 10);
+  const RH = 74, W = 340, PADX = 26;
+  const pos = (n: number) => { const r = Math.floor((n - 1) / 10), k = (n - 1) % 10; const x = r % 2 === 0 ? PADX + k * ((W - 2 * PADX) / 9) : W - PADX - k * ((W - 2 * PADX) / 9); return { x, y: (rows - r - 1) * RH + 40 }; };
+  useEffect(() => { if (!m || !box.current) return; const y = pos(meStage).y; box.current.scrollTop = Math.max(0, y - 220); }, [m]); // eslint-disable-line
+  if (!m) return <div className="py-10 text-center text-parchment/50 text-[13px]">{L('正在打开地图…', 'Opening the map…')}</div>;
+  const byStage: Record<number, any[]> = {}; for (const x of m.list || []) (byStage[x.stage] ||= []).push(x);
+  let d = ''; for (let n = 1; n <= rows * 10; n++) { const p = pos(n); d += (n === 1 ? 'M' : 'L') + p.x + ' ' + p.y + ' '; }
+  const left = Math.max(0, m.endsAt - Date.now()); const days = Math.floor(left / 86400e3), hrs = Math.floor((left % 86400e3) / 3600e3);
+  return (
+    <div className="space-y-2">
+      <div className="text-[11px] tracking-[.2em] text-[#a9d3ea]">{L('悬案长廊 · 本周赛季', 'CASE TRAIL · THIS SEASON')}</div>
+      {m.me ? <div className="font-serif text-[17px] text-[#efe6d2]">{L(`第 ${m.me.stage} 关 · 第 ${m.me.rank} 名 / ${m.total}`, `Stage ${m.me.stage} · #${m.me.rank} of ${m.total}`)}</div> : null}
+      {m.me && <div className="text-[13px] text-[#e6c76e]">{m.me.passed > 0 ? L(`你已经超过了 ${m.me.passed} 家侦探社（${m.me.pct}%）`, `You're ahead of ${m.me.passed} agencies (${m.me.pct}%)`) : L('刚出发，前面的侦探社等着你追', 'Just setting out — catch the ones ahead')}</div>}
+      <div className="text-[11.5px] text-parchment/45">{L(`赛季还剩 ${days} 天 ${hrs} 小时 · 周一所有人回到第 1 关`, `${days}d ${hrs}h left · everyone restarts at stage 1 on Monday`)}</div>
+      <div ref={box} className="relative max-h-[56svh] overflow-y-auto rounded-xl border border-white/10" style={{ background: 'radial-gradient(120% 80% at 50% 100%, #1a2230, #0e1014)' }}>
+        <svg viewBox={`0 0 ${W} ${rows * RH + 30}`} className="w-full block">
+          <path d={d} fill="none" stroke="#3a4a5e" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={d} fill="none" stroke="#56708e" strokeWidth="2" strokeDasharray="2 7" strokeLinecap="round" />
+          {Array.from({ length: rows * 10 }, (_, i) => i + 1).map((n) => { const p = pos(n); const boss = n % 10 === 0; return <g key={n}>{boss ? <><circle cx={p.x} cy={p.y} r="9" fill="#3a2020" stroke="#e8a87c" strokeWidth="1.5" /><text x={p.x} y={p.y + 3.5} textAnchor="middle" fontSize="9" fill="#e8a87c">✦</text></> : <circle cx={p.x} cy={p.y} r="3" fill={n < meStage ? '#7fb8d8' : '#4a5a6e'} />}{(boss || n === 1) && <text x={p.x} y={p.y + 21} textAnchor="middle" fontSize="8" fill="#7d8a9a">{n}</text>}</g>; })}
+          {Object.entries(byStage).map(([n, xs]) => { const p = pos(Number(n)); const me = xs.find((x: any) => x.me); const lab = me ? (en ? 'You' : '你') : xs.length > 1 ? `${xs[0].name.slice(0, 6)} +${xs.length - 1}` : xs[0].name.slice(0, 8); return <g key={'p' + n}><circle cx={p.x} cy={p.y - 13} r={me ? 7 : 5} fill={me ? '#e6c76e' : xs[0].npc ? '#8a8478' : '#d88f7f'} stroke="#0c0d10" strokeWidth="1.5" /><text x={p.x} y={p.y - 24} textAnchor="middle" fontSize={me ? 10 : 8.5} fontWeight={me ? 700 : 400} fill={me ? '#f0d488' : '#c8c0b0'}>{lab}</text></g>; })}
+        </svg>
+      </div>
+      <div className="flex flex-wrap gap-x-3 text-[11px] text-parchment/50"><span><b style={{ color: '#e6c76e' }}>●</b> {L('你', 'You')}</span><span><b style={{ color: '#d88f7f' }}>●</b> {L('其他玩家', 'Players')}</span><span><b style={{ color: '#8a8478' }}>●</b> {L('老牌事务所', 'House agencies')}</span><span style={{ color: '#e8a87c' }}>✦ Boss</span></div>
+      <div className="space-y-0.5 max-h-[22svh] overflow-y-auto">{(m.list || []).slice(0, 30).map((x: any, i: number) => <div key={i} className={`flex text-[12.5px] px-2 py-0.5 rounded ${x.me ? 'bg-[#e6c76e]/10 text-[#f0d488]' : 'text-parchment/70'}`}><span className="w-6 tabular-nums text-parchment/40">{i + 1}</span><span className="flex-1 truncate">{x.me ? `${x.name}（${L('你', 'you')}）` : x.name}</span><span className="tabular-nums">{L(`第 ${x.stage} 关`, `Stage ${x.stage}`)}</span></div>)}</div>
     </div>
   );
 }

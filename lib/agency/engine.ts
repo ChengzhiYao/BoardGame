@@ -21,7 +21,7 @@ export type Agency = {
   seq: number; boardAt: number; bigWeek?: string; credited: string[];
   tally: Partial<Record<School, number>>; recruited?: Partial<Record<School, number>>; day: { d: string; n: Partial<Record<School, number>> };
   createdAt: number; scanned?: boolean; tut?: boolean;
-  squad?: { week: string; ids: string[] }; titles?: { week: string; rank: number }[];
+  squad?: { week: string; ids: string[] }; titles?: { week: string; rank: number }[]; trail?: { season: string; stage: number; at: number; best?: number };
 };
 
 // —— 随机数

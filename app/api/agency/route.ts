@@ -5,6 +5,7 @@ import { createServerClient, createAdminClient } from '@/lib/supabase/server';
 import * as E from '@/lib/agency/engine';
 import { scanCredits } from '@/lib/agency/credits';
 import { makePersona } from '@/lib/agency/persona';
+import { advanceTrail } from '@/lib/agency/trail';
 import type { Fac } from '@/lib/agency/data';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -30,6 +31,8 @@ async function save(admin: any, userId: string, A: E.Agency, stamp: string | nul
 // 每次请求都先做的：到点的案子结算、补满案件栏
 async function tick(admin: any, userId: string, A: E.Agency, now: number, scan: boolean) {
   E.settle(A, now);
+  const tr = advanceTrail(A as any, E.etWeek(now), now);
+  if (tr.bosses) A.reports.unshift({ id: `t${now}`, title: `悬案长廊：破了 ${tr.bosses} 个大案`, titleEn: `Case Trail: ${tr.bosses} boss case${tr.bosses > 1 ? 's' : ''} cracked`, ok: 'ok', cash: tr.cash, rep: 0, xp: 0, team: [], at: now });
   if (scan) {
     try {
       const credits = await scanCredits(admin, userId, new Set(A.credited));

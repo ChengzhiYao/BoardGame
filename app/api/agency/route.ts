@@ -5,7 +5,7 @@ import { createServerClient, createAdminClient } from '@/lib/supabase/server';
 import * as E from '@/lib/agency/engine';
 import { scanCredits } from '@/lib/agency/credits';
 import { makePersona } from '@/lib/agency/persona';
-import { advanceTrail } from '@/lib/agency/trail';
+import { advanceTrail, fightBoss, inspire } from '@/lib/agency/trail';
 import type { Fac } from '@/lib/agency/data';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -32,11 +32,12 @@ async function save(admin: any, userId: string, A: E.Agency, stamp: string | nul
 async function tick(admin: any, userId: string, A: E.Agency, now: number, scan: boolean) {
   E.settle(A, now);
   const tr = advanceTrail(A as any, E.etWeek(now), now);
-  if (tr.bosses) A.reports.unshift({ id: `t${now}`, title: `悬案长廊：破了 ${tr.bosses} 个大案`, titleEn: `Case Trail: ${tr.bosses} boss case${tr.bosses > 1 ? 's' : ''} cracked`, ok: 'ok', cash: tr.cash, rep: 0, xp: 0, team: [], at: now });
+  if (tr.cleared) (A as any).cleared = tr.cleared;
   if (scan) {
     try {
       const credits = await scanCredits(admin, userId, new Set(A.credited));
       const born = E.applyCredits(A, credits, now, !A.scanned);
+      if (credits.length && A.scanned) inspire(A as any); // 玩了一局回来：Boss 输了的冷却解除 + 灵感加成
       A.scanned = true;
       // 新侦探的人设：这次最多生成 2 个，剩下的下次打开再生成
       const todo = [...born, ...A.dets.filter((d) => d.pending && !born.includes(d))].slice(0, 2);
@@ -62,7 +63,8 @@ export async function GET(req: Request) {
     const now = Date.now();
     await tick(admin, user.id, A, now, true);
     const fresh = (A as any).fresh || []; delete (A as any).fresh;
-    if (await save(admin, user.id, A, stamp)) return NextResponse.json({ ok: true, agency: E.view(A, now), fresh });
+    const cleared = (A as any).cleared || 0; delete (A as any).cleared;
+    if (await save(admin, user.id, A, stamp)) return NextResponse.json({ ok: true, agency: E.view(A, now), fresh, cleared });
   }
   return NextResponse.json({ ok: false, reason: 'busy' }, { status: 409 });
 }
@@ -92,11 +94,13 @@ export async function POST(req: Request) {
       case 'unplace': E.unplace(A, String(body.uid || '')); break;
       case 'equip': err = E.equip(A, String(body.id || ''), String(body.uid || '')); break;
       case 'unequip': err = E.unequip(A, String(body.id || ''), body.slot); break;
+      case 'fight': { const f = fightBoss(A as any, E.etWeek(now), now); if (f.err) err = f.err; else (A as any).__fight = f.fight; break; }
       case 'rename': { const n = String(body.name || '').trim().slice(0, 16); if (n) A.name = n; else err = 'name'; break; }
       default: err = 'act';
     }
     if (err) return NextResponse.json({ ok: false, reason: err, agency: E.view(A, now) }, { status: 400 });
-    if (await save(admin, user.id, A, stamp)) return NextResponse.json({ ok: true, agency: E.view(A, now) });
+    const fight = (A as any).__fight; delete (A as any).__fight;
+    if (await save(admin, user.id, A, stamp)) return NextResponse.json({ ok: true, agency: E.view(A, now), ...(fight ? { fight } : {}) });
   }
   return NextResponse.json({ ok: false, reason: 'busy' }, { status: 409 });
 }

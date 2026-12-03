@@ -166,7 +166,7 @@ export default function AgencyClient() {
           const ODDS = { high: [L('胜算高', 'Good odds'), '#8fd3b8'], mid: [L('胜算一半一半', 'Even odds'), '#e6c76e'], low: [L('胜算低', 'Long odds'), '#e8a87c'] }[odds];
           async function go() {
             if (busy) return; setBusy(true);
-            try { const r = await fetch('/api/agency', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'fight', lang: en ? 'en' : 'zh' }) }); const j = await r.json();
+            try { const r = await fetch('/api/agency', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ act: 'fight', lang: en ? 'en' : 'zh' }) }); const j = await r.json();
               if (j.ok && j.fight) { setFight({ ...j.fight, next: j.agency }); } else { take(j); setToast(j.reason === 'cool' ? L('侦探们还在缓口气', 'The team needs a breather') : L('没成功，再试一次', 'That didn’t work, try again')); } }
             catch { setToast(L('网络不太好', 'Network error')); } finally { setBusy(false); }
           }

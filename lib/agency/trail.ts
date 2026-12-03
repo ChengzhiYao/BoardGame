@@ -46,6 +46,21 @@ export function advanceTrail(A: Agency & { trail?: Trail }, season: string, now:
   return { bosses: 0, cash, cleared };
 }
 
+// 不改原数据，看看现在是不是停在 Boss 前（给小侦探气泡、提醒邮件用）
+export function bossWaiting(A: Agency & { trail?: Trail }, season: string, now: number): { n: number; zh: string; en: string; cool: number } | null {
+  if (!A.trail || A.trail.season !== season) return null;
+  const C: any = { ...A, cash: 0, trail: { ...A.trail } }; advanceTrail(C, season, now);
+  const T = C.trail; if (!T.gate) return null; const st = stageOf(season, T.stage); if (!st.boss) return null;
+  const k = Math.floor(st.n / 10) % BOSS_ZH.length; return { n: st.n, zh: BOSS_ZH.at(k)!, en: BOSS_EN.at(k)!, cool: T.cool && T.cool > now ? T.cool : 0 };
+}
+// 什么时候会走到下一个 Boss 关（卡关、已经停在 Boss 前就是 null）
+export function gateEta(A: Agency & { trail?: Trail }, season: string, now: number): number | null {
+  const T = A.trail; if (!T || T.season !== season || T.gate) return null;
+  let at = Math.max(T.at, now - 1), n = T.stage;
+  for (let i = 0; i < 30; i++) { const st = stageOf(season, n); if (st.boss) return at; if (!canPass(A, st)) return null; at += st.mins * 60e3; n++; }
+  return null;
+}
+
 // ——— Boss 对决 ———
 // 出战的 3 人：按这关考的属性加起来最强的 3 个
 export function squadFor(A: Agency, st: Stage) {

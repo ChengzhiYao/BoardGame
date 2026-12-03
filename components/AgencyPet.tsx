@@ -69,11 +69,12 @@ export default function AgencyPet({ en }: { en: boolean }) {
   const name = d.pet?.name || '';
   let say = '';
   if (!d.has) say = L(`我是${name}。雾港新开了家侦探社，进来坐坐？`, `I'm ${name}. There's a new detective agency in Fog Harbor — come in?`);
+  else if (d.boss && !d.boss.cool) say = L(`第 ${d.boss.n} 关的${d.boss.zh}拦路了，就等你来挑战`, `Stage ${d.boss.n}: the ${d.boss.en} blocks the way — your call`);
   else if (d.done > 0) say = L(`有 ${d.done} 份结案报告等你看`, `${d.done} case report${d.done > 1 ? 's' : ''} waiting for you`);
   else if (d.stuck > 0) say = L('有个案子卡住了，等你亲自出手', 'A case went cold — they need you');
   else if (d.next) { const m = Math.max(1, Math.round((d.next.at - Date.now()) / 60000)); say = L(`${d.next.who || '侦探'}还在办案，${m >= 60 ? Math.round(m / 60) + ' 小时' : m + ' 分钟'}后回来`, `${d.next.who || 'Someone'} is on a case, back in ${m >= 60 ? Math.round(m / 60) + 'h' : m + ' min'}`); }
   else say = L('有新委托，派谁去？', 'New cases in — who goes?');
-  const urgent = d.has && (d.done > 0 || d.stuck > 0);
+  const urgent = d.has && (d.done > 0 || d.stuck > 0 || (d.boss && !d.boss.cool));
   const onLeft = pos.x < window.innerWidth / 2;
   return (
     <div className="fixed z-[60] select-none" style={{ left: pos.x, top: pos.y, width: PW, height: PH, touchAction: 'none' }}>

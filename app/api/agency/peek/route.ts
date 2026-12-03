@@ -4,6 +4,8 @@ import { createServerClient, createAdminClient } from '@/lib/supabase/server';
 import { STARTERS } from '@/lib/agency/data';
 import { ensureLook } from '@/lib/agency/engine';
 import { decorDef, trophyDef } from '@/lib/agency/items';
+import { bossWaiting } from '@/lib/agency/trail';
+import { etWeek } from '@/lib/agency/engine';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
@@ -31,5 +33,6 @@ export async function GET(req: Request) {
   const idle = dets.filter((d) => !d.busy && !d.pending).length;
   const level = (() => { const REP = [0, 40, 120, 300, 600, 1000, 1600, 2500, 3800, 5500, 8000]; let l = 0; for (const t of REP) if ((A.rep || 0) >= t) l++; return l; })();
   const crew = dets.filter((d) => !d.pending).map((d) => { const c = { ...d }; ensureLook(c); return { id: c.id, school: c.school, busy: !!c.busy, look: c.look, gear: gearOf(c) }; });
-  return NextResponse.json({ ok: true, has: true, name: A.name, level, fac: A.fac, crew, cash: A.cash, pet: pick ? (() => { const c = { ...pick }; ensureLook(c); return { id: c.id, school: c.school, name: c.name, look: c.look, voice: c.voice, gear: gearOf(c) }; })() : pet0, decor, trophies, done, next: next ? { at: next.end, who: nextWho } : null, idle, stuck: (A.stuck || []).length });
+  const boss = bossWaiting(A, etWeek(now), now);
+  return NextResponse.json({ ok: true, has: true, boss, name: A.name, level, fac: A.fac, crew, cash: A.cash, pet: pick ? (() => { const c = { ...pick }; ensureLook(c); return { id: c.id, school: c.school, name: c.name, look: c.look, voice: c.voice, gear: gearOf(c) }; })() : pet0, decor, trophies, done, next: next ? { at: next.end, who: nextWho } : null, idle, stuck: (A.stuck || []).length });
 }

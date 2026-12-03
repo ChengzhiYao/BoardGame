@@ -5,7 +5,7 @@ import { createServerClient, createAdminClient } from '@/lib/supabase/server';
 import * as E from '@/lib/agency/engine';
 import { scanCredits } from '@/lib/agency/credits';
 import { makePersona } from '@/lib/agency/persona';
-import { advanceTrail, fightBoss, inspire } from '@/lib/agency/trail';
+import { advanceTrail, fightBoss, inspire, gateEta } from '@/lib/agency/trail';
 import type { Fac } from '@/lib/agency/data';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -19,6 +19,7 @@ async function save(admin: any, userId: string, A: E.Agency, stamp: string | nul
   const now = new Date().toISOString();
   // next_done = 最早一个案子办完的时间，给提醒邮件用；seen_at = 玩家最后一次打开
   const ends = A.active.map((c) => c.end || 0).filter(Boolean);
+  { const g = gateEta(A as any, E.etWeek(Date.now()), Date.now()); if (g) ends.push(g); } // 走到 Boss 关也提醒
   const extra = { next_done: ends.length ? new Date(Math.min(...ends)).toISOString() : null, seen_at: now };
   if (!stamp) {
     const { error } = await admin.from('agencies').insert({ user_id: userId, state: A, updated_at: now, ...extra });

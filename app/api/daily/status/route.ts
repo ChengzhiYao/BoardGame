@@ -59,7 +59,22 @@ export async function GET(req: Request) {
     return { day: x.day, no: x.no, title: (pt || []).find((y: any) => y.id === x.lib_id)?.title || '', result: r ? { solved: r.solved, questions: r.questions } : null };
   });
 
+  // 从没喝过汤的人(一道题都没出过、也没做过每日一汤):大厅先给新手汤,别一上来就是全站同题的每日一汤
+  let rookie = true;
+  if (user) {
+    try {
+      const { count: dn } = await admin.from('daily_results').select('user_id', { count: 'exact', head: true }).eq('user_id', user.id);
+      if (dn) rookie = false;
+      else {
+        const { data: pr } = await admin.from('players').select('room_id').eq('user_id', user.id).limit(1000);
+        const rids = Array.from(new Set((pr || []).map((x: any) => x.room_id)));
+        for (let i = 0; rookie && i < rids.length; i += 200) { const { count } = await admin.from('soup_puzzles').select('id', { count: 'exact', head: true }).in('room_id', rids.slice(i, i + 200)); if (count) rookie = false; }
+      }
+    } catch { rookie = false; }
+  }
+
   return NextResponse.json({
+    rookie,
     ok: true, day: today, no: daily.no, title: title?.title || '', players: list.length, solved: solvedN,
     me, playing, streak, savedDays, protected: isProtected, board, archive, loggedIn: !!user?.email, shareRewarded,
   });

@@ -39,6 +39,7 @@ export function DailyCard({ en }: { en: boolean }) {
   const d = useDaily(en ? 'en' : 'zh');
   const [busy, setBusy] = useState(false);
   if (!d?.ok) return <div className="h-[76px] rounded-2xl bg-white/[0.03] animate-pulse" />;
+  if (d.rookie) return <RookieCard en={en} />;
   const done = !!d.me;
   return (
     <button onClick={async () => { if (done) { window.location.href = '/daily'; return; } setBusy(true); await startDaily(en ? 'en' : 'zh'); setBusy(false); }}
@@ -195,5 +196,36 @@ export function DailyPage({ en }: { en: boolean }) {
       <div className="mt-10 text-center"><a href="/play" className="text-[13px] text-parchment/50 border-b border-white/15">{en ? 'Back to the hall' : '回到大厅'}</a></div>
       <LightPaywall open={pay} onClose={() => setPay(false)} mode="soup" en={en} />
     </div>
+  );
+}
+
+// 没玩过海龟汤的人:先来一碗入门汤(题目简单,开局有玩法说明和点一下就能问的问题)。喝过一碗以后这里才换成每日一汤。
+export function RookieCard({ en }: { en: boolean }) {
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    setBusy(true);
+    try {
+      const { startRoom } = await import('@/lib/startRoom');
+      let n = en ? 'Player' : '玩家'; try { n = localStorage.getItem('name') || n; } catch {}
+      const r = await startRoom('soup', n, en ? 'en' : 'zh', { quick: true });
+      if (r.url) { window.location.href = r.url; return; }
+      if (r.login) { const { signInWithGoogle } = await import('@/lib/auth'); await signInWithGoogle('/play'); return; }
+      toast(r.error || (en ? 'Could not open it' : '没打开，再试一次'));
+    } finally { setBusy(false); }
+  }
+  return (
+    <button onClick={go} disabled={busy}
+      className="group relative w-full overflow-hidden text-left rounded-2xl px-4 py-3.5 sm:px-5 flex items-center gap-3.5 border border-[#c9a96e]/35 hover:border-[#c9a96e]/60 transition-colors backdrop-blur-md disabled:opacity-70"
+      style={{ background: 'linear-gradient(100deg, rgba(201,169,110,.22), rgba(201,169,110,.05) 60%, rgba(11,12,15,.7)), rgba(11,12,15,.55)' }}>
+      <span className="shrink-0 w-12 h-12 rounded-xl flex items-center justify-center bg-[#0b0c0f]/60 border border-[#c9a96e]/30 text-[#e8d6b0]"><Icon n="play" size={20} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 flex-wrap">
+          <span className="font-serif text-[16px] sm:text-[18px] font-semibold text-[#f2e6d0]">{en ? 'New to lateral mysteries?' : '第一次玩海龟汤?'}</span>
+          <span className="text-[10px] tracking-[.14em] text-[#e8d6b0]/80">{en ? 'BEGINNER' : '新手'}</span>
+        </span>
+        <span className="block mt-0.5 text-[12px] text-parchment/60">{en ? 'Start with an easy one — learn how it works in 3 minutes' : '先来一碗入门汤 · 三分钟学会怎么玩'}</span>
+      </span>
+      <span className="shrink-0 h-9 px-3.5 rounded-full flex items-center text-[13px] bg-[#c9a96e]/15 text-[#f0dfb8] border border-[#c9a96e]/35">{busy ? '…' : en ? 'Try it' : '试一碗'}</span>
+    </button>
   );
 }

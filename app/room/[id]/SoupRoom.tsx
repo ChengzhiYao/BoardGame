@@ -42,6 +42,7 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const en = props.room.language === 'en';
+  const L = (zh: string, e: string) => (en ? e : zh);
   // 汤面：优先取聊天流里的 soup_surface 消息，兜底用 prop。置顶展示，不再随聊天滚走。
   const surface = messages.find((m) => m.payload?.type === 'soup_surface')?.content || props.soupSurface || '';
 
@@ -140,8 +141,8 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
   const [revealArm, setRevealArm] = useState(false);
   async function getHint() {
     if (hinting) return;
-    if (qCount < 8) { toast(`再问 ${8 - qCount} 个问题，就能要提示`, 'info'); return; }
-    if (!hintLeft) { toast('这碗汤的提示用完了', 'info'); return; }
+    if (qCount < 8) { toast(L(`再问 ${8 - qCount} 个问题，就能要提示`, `Ask ${8 - qCount} more questions to unlock a hint`), 'info'); return; }
+    if (!hintLeft) { toast(L('这碗汤的提示用完了', 'No hints left for this one'), 'info'); return; }
     setHinting(true);
     try { const r = await fetch('/api/soup/hint', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roomId: props.room.id }) }); const d = await r.json().catch(() => ({})); if (!r.ok) toast(d.error || '没拿到提示'); }
     finally { setHinting(false); }
@@ -157,7 +158,7 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastAt, isHost, ended]);
-  const heatWord = peeked ? '看了汤底' : solvedIt ? '猜中了' : heat >= 85 ? '就差一步' : heat >= 65 ? '滚烫' : heat >= 35 ? '变暖了' : heat > 0 ? '还很冷' : '未开始';
+  const heatWord = en ? (peeked ? 'peeked' : solvedIt ? 'solved' : heat >= 85 ? 'so close' : heat >= 65 ? 'hot' : heat >= 35 ? 'warmer' : heat > 0 ? 'cold' : '—') : (peeked ? '看了汤底' : solvedIt ? '猜中了' : heat >= 85 ? '就差一步' : heat >= 65 ? '滚烫' : heat >= 35 ? '变暖了' : heat > 0 ? '还很冷' : '未开始');
   useEffect(() => { try { window.dispatchEvent(new CustomEvent('mn-tension', { detail: heat })); } catch {} }, [heat]);
   // 新回答到来时配一声提示音（进房时已有的不响）
   const heard = useRef<Set<string> | null>(null);
@@ -187,9 +188,10 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHost, state]);
   async function start() { await call('/api/soup/generate', { roomId: props.room.id, difficulty, supernatural, tone, gore, horror, edge }); }
+  async function askQ(q: string) { if (!q.trim() || busy) return; await call('/api/soup/ask', { roomId: props.room.id, question: q.trim() }); }
   async function ask() { const q = text.trim(); if (!q) return; setText(''); await call('/api/soup/ask', { roomId: props.room.id, question: q }); if (comp) fetch('/api/linger/react', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roomId: props.room.id }) }).catch(() => {}); }
   async function submitGuess() { const g = guess.trim(); if (!g) return; setGuess(''); setGuessing(false); await call('/api/soup/guess', { roomId: props.room.id, guess: g }); }
-  async function reveal() { if (!(await askConfirm('确定要看汤底吗？看了这局就结束了。', { ok: '看汤底', cancel: '再想想' }))) return; await call('/api/soup/reveal', { roomId: props.room.id }); }
+  async function reveal() { if (!(await askConfirm(L('确定要看汤底吗？看了这局就结束了。', 'See the answer? This ends the game.'), { ok: L('看汤底', 'Show me'), cancel: L('再想想', 'Keep thinking') }))) return; await call('/api/soup/reveal', { roomId: props.room.id }); }
 
   // 和 Linger 伴侣的局:TA 在出题,不显示大厅
   if (props.room.companion?.name && (state === 'lobby' || (!playing && !ended))) {
@@ -204,44 +206,44 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
     return (
       <main className="min-h-[100svh] flex flex-col items-center px-5 pb-32 text-center" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 76px)' }}>
         <div className="text-[10px] tracking-[.5em] pl-[.5em] uppercase text-[#c9a96e]/75">Lateral Soup</div>
-        <h1 className="mt-2 font-serif font-semibold text-[30px] sm:text-4xl tracking-[.1em] pl-[.1em] text-[#efe6d2]">海龟汤</h1>
+        <h1 className="mt-2 font-serif font-semibold text-[30px] sm:text-4xl tracking-[.1em] pl-[.1em] text-[#efe6d2]">{L('海龟汤', 'Lateral Mystery')}</h1>
         <div className="mt-1 text-[13px] text-parchment/45 truncate max-w-full">{props.room.name}</div>
-        <p className="mt-5 max-w-sm font-serif text-[15px] leading-[1.9] text-parchment/80">AI 守着一个诡异的真相。<br />你们只能问「是 / 不是」的问题，一步步逼近它。</p>
+        <p className="mt-5 max-w-sm font-serif text-[15px] leading-[1.9] text-parchment/80">{en ? <>The AI is guarding a strange truth.<br />You can only ask yes/no questions to close in on it.</> : <>AI 守着一个诡异的真相。<br />你们只能问「是 / 不是」的问题，一步步逼近它。</>}</p>
         <div className="mt-5 flex items-center justify-center gap-2.5 text-[12px] tracking-wider text-parchment/55">
-          <span>听汤面</span><span className="w-[3px] h-[3px] rotate-45 bg-[#c9a96e]/60" /><span>问是非题</span><span className="w-[3px] h-[3px] rotate-45 bg-[#c9a96e]/60" /><span>说出真相</span>
+          <span>{L('听汤面', 'Hear the setup')}</span><span className="w-[3px] h-[3px] rotate-45 bg-[#c9a96e]/60" /><span>{L('问是非题', 'Ask yes/no')}</span><span className="w-[3px] h-[3px] rotate-45 bg-[#c9a96e]/60" /><span>{L('说出真相', 'Name the truth')}</span>
         </div>
 
         <div className="mt-6 w-full max-w-sm">
-          <div className="text-[11px] tracking-[.25em] text-parchment/40">{`在场 ${who.length} 人`}</div>
+          <div className="text-[11px] tracking-[.25em] text-parchment/40">{L(`在场 ${who.length} 人`, `${who.length} here`)}</div>
           <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-2">
             {who.map((w) => (
               <div key={w.id} className="flex flex-col items-center w-14">
                 <span className={`w-11 h-11 rounded-full flex items-center justify-center font-serif text-[16px] border ${w.me ? 'border-[#c9a96e]/70 text-[#f2e6d0] bg-[#1a1712]' : 'border-white/15 text-parchment/80 bg-[#16171c]'}`}>{String(w.name).slice(0, 1)}</span>
-                <span className="mt-1 max-w-full truncate text-[11px] text-parchment/60">{w.name}{w.host && !w.me ? ' · 房主' : ''}</span>
+                <span className="mt-1 max-w-full truncate text-[11px] text-parchment/60">{w.name}{w.host && !w.me ? L(' · 房主', ' · host') : ''}</span>
               </div>
             ))}
-            {who.length < 2 && <div className="flex flex-col items-center w-14"><span className="w-11 h-11 rounded-full border border-dashed border-white/15 flex items-center justify-center text-parchment/30 text-[18px]">+</span><span className="mt-1 text-[11px] text-parchment/35">等朋友</span></div>}
+            {who.length < 2 && <div className="flex flex-col items-center w-14"><span className="w-11 h-11 rounded-full border border-dashed border-white/15 flex items-center justify-center text-parchment/30 text-[18px]">+</span><span className="mt-1 text-[11px] text-parchment/35">{L('等朋友', 'Invite')}</span></div>}
           </div>
         </div>
 
         <button onClick={start} disabled={busy || generating}
           className="mt-6 w-full max-w-sm py-3.5 rounded-xl bg-[#7d1d1d] hover:bg-[#8e2323] border border-[#a83232]/60 text-[#f2ead9] font-serif font-semibold tracking-[.2em] text-[17px] shadow-[0_10px_40px_-10px_rgba(125,29,29,.7)] disabled:opacity-50">
-          {busy || generating ? '正在出题…' : '开始出题'}
+          {busy || generating ? L('正在出题…', 'Making a puzzle…') : L('开始出题', 'Start')}
         </button>
         <div className="mt-2.5"><LightLine st={lightSt} mode="soup" en={en} /></div>
         <LightPaywall open={payOpen} onClose={() => setPayOpen(false)} mode="soup" en={en} />
 
         <div className="mt-4 w-full max-w-sm flex items-center gap-2 rounded-xl border border-[#d8c7a8]/[0.13] bg-[#0b0c0f]/60 px-4 py-2.5 text-left">
-          <span className="flex-1 text-[13px] text-parchment/70">叫朋友一起问 <span className="text-parchment/35">· 人多更好猜</span></span>
+          <span className="flex-1 text-[13px] text-parchment/70">{L('叫朋友一起问', 'Play with friends')} <span className="text-parchment/35">{L('· 人多更好猜', '· more heads, easier')}</span></span>
           <button onClick={() => { navigator.clipboard.writeText(inviteUrl); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
-            className="shrink-0 text-[13px] text-[#c9a96e] border-b border-[#c9a96e]/40">{copied ? '已复制' : '复制链接'}</button>
-          <button onClick={() => { try { (navigator as any).share ? (navigator as any).share({ title: '来一起喝海龟汤', url: inviteUrl }) : navigator.clipboard.writeText(inviteUrl); } catch {} }}
-            className="shrink-0 ml-2 text-[13px] text-parchment/60">分享</button>
+            className="shrink-0 text-[13px] text-[#c9a96e] border-b border-[#c9a96e]/40">{copied ? L('已复制', 'Copied') : L('复制链接', 'Copy link')}</button>
+          <button onClick={() => { try { (navigator as any).share ? (navigator as any).share({ title: L('来一起喝海龟汤', 'Solve a mystery with me'), url: inviteUrl }) : navigator.clipboard.writeText(inviteUrl); } catch {} }}
+            className="shrink-0 ml-2 text-[13px] text-parchment/60">{L('分享', 'Share')}</button>
         </div>
 
         <details className="mt-3 w-full max-w-sm group rounded-xl border border-[#d8c7a8]/[0.13] bg-[#0b0c0f]/60 text-left [&_summary::-webkit-details-marker]:hidden">
           <summary className="list-none cursor-pointer px-4 py-3 flex items-center gap-2">
-            <span className="text-[13px] text-parchment/75 shrink-0">出题设置</span>
+            <span className="text-[13px] text-parchment/75 shrink-0">{L('出题设置', 'Puzzle settings')}</span>
             <span className="flex-1 min-w-0 truncate text-[12px] text-parchment/40">{summary}</span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-parchment/40 transition-transform group-open:rotate-180"><path d="M6 9l6 6 6-6" /></svg>
           </summary>
@@ -270,11 +272,11 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
 
       <header className="mn-header px-4 py-3 border-b flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="font-serif text-[17px] leading-tight text-[#efe6d2]">{daily ? (en ? 'Daily Soup' : '每日一汤') : '海龟汤'}</div>
+          <div className="font-serif text-[17px] leading-tight text-[#efe6d2]">{daily ? (en ? 'Daily Soup' : '每日一汤') : L('海龟汤', 'Lateral Mystery')}</div>
           <div className="text-[11px] text-parchment/40 truncate">{props.room.name}</div>
         </div>
         <div className="shrink-0 text-right">
-          <div className="text-[10.5px] tracking-[.25em] text-parchment/40">{ended ? '已结束' : `第 ${qCount} 问`}</div>
+          <div className="text-[10.5px] tracking-[.25em] text-parchment/40">{ended ? L('已结束', 'Ended') : L(`第 ${qCount} 问`, `Q${qCount}`)}</div>
         </div>
       </header>
 
@@ -282,7 +284,7 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
         <div className="max-w-3xl w-full mx-auto px-4 pt-3">
           <div className="rounded-xl border border-[#d8c7a8]/[0.12] bg-[#0b0c0f]/70 backdrop-blur-md">
             <button onClick={() => setSurfaceOpen((v) => !v)} className="w-full flex items-center gap-3 px-4 py-2.5 text-left">
-              <span className="text-[10.5px] tracking-[.35em] text-[#c9a96e]/80 shrink-0">汤面</span>
+              <span className="text-[10.5px] tracking-[.35em] text-[#c9a96e]/80 shrink-0">{L('汤面', 'Setup')}</span>
               {!surfaceOpen && <span className="flex-1 min-w-0 truncate font-serif text-[13.5px] text-parchment/60">{cleanSurface}</span>}
               {surfaceOpen && <span className="flex-1" />}
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`shrink-0 text-parchment/40 transition-transform ${surfaceOpen ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
@@ -291,7 +293,7 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
           </div>
           {/* 真相温度 */}
           <div className="mt-2.5 flex items-center gap-3 px-1">
-            <span className="text-[10.5px] tracking-[.3em] text-parchment/40 shrink-0">真相</span>
+            <span className="text-[10.5px] tracking-[.3em] text-parchment/40 shrink-0">{L('真相', 'Truth')}</span>
             <div className="relative flex-1 h-[3px] rounded-full bg-white/[0.07] overflow-hidden">
               <div className="absolute inset-y-0 left-0 rounded-full transition-all duration-[1500ms] ease-out"
                 style={{ width: `${Math.max(3, heat)}%`, background: 'linear-gradient(90deg,#3f7d70,#c9a96e 55%,#c0453f)', boxShadow: heat >= 65 ? '0 0 12px rgba(192,69,63,.8)' : 'none' }} />
@@ -303,9 +305,15 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
 
       <div className="mn-feed flex-1 min-h-0 overflow-y-auto px-4 py-5 space-y-4 max-w-3xl w-full mx-auto">
         {qCount === 0 && !ended && (
-          <div className="text-center pt-6 space-y-2">
-            <div className="font-serif text-[15px] text-parchment/60">问一个只能回答「是」或「不是」的问题</div>
-            <div className="text-[12px] text-parchment/35">比如：「他是故意的吗？」「这件事发生在晚上？」</div>
+          <div className="text-center pt-5 space-y-3">
+            {/* 新玩家最常见的是看完汤面一句话都没说就走(12/5:60 个新人里 25 个)。说清怎么玩,再给三个点一下就能问的开头 */}
+            <div className="font-serif text-[16px] text-parchment/85">{L('怎么玩:问我只能用「是 / 不是」回答的问题,一步步猜出真相。', 'How to play: ask me questions I can only answer yes or no, and work out what really happened.')}</div>
+            <div className="text-[12.5px] text-parchment/45">{L('不知道从哪问?点一个试试:', 'Not sure where to start? Tap one:')}</div>
+            <div className="flex flex-wrap justify-center gap-2">
+              {(en ? ['Did someone die?', 'Did they do it on purpose?', 'Is family involved?'] : ['有人死了吗?', '是故意的吗?', '和家人有关吗?']).map((q) => (
+                <button key={q} disabled={busy} onClick={() => askQ(q)} className="px-3.5 py-2 rounded-full border border-[#c9a96e]/40 text-[13.5px] text-[#e8d6b0] bg-[#16171c] active:scale-95 disabled:opacity-40">{q}</button>
+              ))}
+            </div>
           </div>
         )}
         {messages.filter((m) => m.payload?.type !== 'soup_surface').map((m) => <SoupMsg key={m.id} en={en} m={m} mine={m.sender_player_id === props.myPlayerId} who={nameOf(m.sender_player_id)} />)}
@@ -319,13 +327,13 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
         <div className="mn-composer border-t px-4 pt-3 space-y-2.5 max-w-3xl w-full mx-auto" style={{ paddingBottom: 'max(0.85rem, env(safe-area-inset-bottom))' }}>
           {guessing ? (
             <div className="space-y-2.5">
-              <div className="text-[11px] tracking-[.3em] text-[#c9a96e]/80">说出你认为的真相</div>
-              <textarea value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="把整件事完整讲出来，不用怕错…"
+              <div className="text-[11px] tracking-[.3em] text-[#c9a96e]/80">{L('说出你认为的真相', 'What really happened?')}</div>
+              <textarea value={guess} onChange={(e) => setGuess(e.target.value)} placeholder={L('把整件事完整讲出来，不用怕错…', 'Tell the whole story — no harm in being wrong…')}
                 className="w-full px-4 py-3 rounded-xl bg-[#121318] border border-[#d8c7a8]/15 text-parchment font-serif placeholder:text-parchment/30 outline-none focus:border-[#c9a96e]/50" rows={3} />
               <div className="flex gap-2 items-center">
                 <MicButton value={guess} onChange={setGuess} en={en} compact={false} />
-                <button onClick={submitGuess} disabled={busy || !guess.trim()} className="flex-1 py-3 rounded-xl bg-[#7d1d1d] border border-[#a83232]/60 text-[#f2ead9] font-serif tracking-[.15em] disabled:opacity-50">揭晓</button>
-                <button onClick={() => setGuessing(false)} className="px-3 py-3 text-[13px] text-parchment/50">再问问</button>
+                <button onClick={submitGuess} disabled={busy || !guess.trim()} className="flex-1 py-3 rounded-xl bg-[#7d1d1d] border border-[#a83232]/60 text-[#f2ead9] font-serif tracking-[.15em] disabled:opacity-50">{L('揭晓', 'Reveal')}</button>
+                <button onClick={() => setGuessing(false)} className="px-3 py-3 text-[13px] text-parchment/50">{L('再问问', 'Ask more')}</button>
               </div>
             </div>
           ) : (
@@ -333,20 +341,20 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
               <div className="flex gap-2 items-center">
                 <div className="flex-1 min-w-0 flex items-center rounded-xl bg-[#121318] border border-[#d8c7a8]/15 focus-within:border-[#c9a96e]/50 pr-1">
                   <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask()}
-                    placeholder="问一个是非题…" disabled={busy}
+                    placeholder={L('问一个是非题…', 'Ask a yes/no question…')} disabled={busy}
                     className="flex-1 min-w-0 bg-transparent border-0 px-4 py-3 text-parchment placeholder:text-parchment/30 outline-none disabled:opacity-50" style={{ boxShadow: 'none' }} />
                   <MicButton value={text} onChange={setText} en={en} />
                 </div>
-                <button onClick={ask} disabled={busy || !text.trim()} className="shrink-0 h-[46px] px-5 rounded-xl bg-[#c9a96e] text-[#0b0c0f] font-medium disabled:opacity-40">问</button>
+                <button onClick={ask} disabled={busy || !text.trim()} className="shrink-0 h-[46px] px-5 rounded-xl bg-[#c9a96e] text-[#0b0c0f] font-medium disabled:opacity-40">{L('问', 'Ask')}</button>
               </div>
               <div className="flex items-center gap-2">
-                <button onClick={() => setGuessing(true)} className={`flex-1 h-10 rounded-xl border text-[13.5px] font-serif tracking-wide ${heat >= 65 ? 'border-[#e8b07a]/60 text-[#e8b07a] animate-pulse' : 'border-[#c9a96e]/35 text-[#c9a96e]'}`}>我知道了 · 说出真相</button>
+                <button onClick={() => setGuessing(true)} className={`flex-1 h-10 rounded-xl border text-[13.5px] font-serif tracking-wide ${heat >= 65 ? 'border-[#e8b07a]/60 text-[#e8b07a] animate-pulse' : 'border-[#c9a96e]/35 text-[#c9a96e]'}`}>{L('我知道了 · 说出真相', 'I got it · name the truth')}</button>
                 <button onClick={getHint} disabled={hinting} className={`shrink-0 h-10 px-3.5 rounded-xl border text-[13px] flex items-center gap-1.5 disabled:opacity-50 ${qCount >= 8 && hintLeft ? 'border-[#8fd3b8]/45 text-[#bfeadb]' : 'border-white/10 text-parchment/40'}`}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z" /></svg>
-                  {hinting ? '…' : qCount >= 8 ? `提示 ${hintLeft}` : `提示 ${qCount}/8`}
+                  {hinting ? '…' : qCount >= 8 ? L(`提示 ${hintLeft}`, `Hint ${hintLeft}`) : L(`提示 ${qCount}/8`, `Hint ${qCount}/8`)}
                 </button>
                 <button onClick={() => { if (revealArm) { setRevealArm(false); call('/api/soup/reveal', { roomId: props.room.id }); } else { setRevealArm(true); setTimeout(() => setRevealArm(false), 3500); } }}
-                  className={`shrink-0 h-10 px-3 rounded-xl text-[12.5px] transition ${revealArm ? 'bg-[#7d1d1d] border border-[#a83232]/60 text-[#f2ead9]' : 'border border-white/10 text-parchment/45'}`}>{revealArm ? '再点一次看汤底' : '看汤底'}</button>
+                  className={`shrink-0 h-10 px-3 rounded-xl text-[12.5px] transition ${revealArm ? 'bg-[#7d1d1d] border border-[#a83232]/60 text-[#f2ead9]' : 'border border-white/10 text-parchment/45'}`}>{revealArm ? L('再点一次看汤底', 'Tap again to see answer') : L('看汤底', 'Answer')}</button>
               </div>
             </>
           )}
@@ -354,8 +362,8 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
       ) : (
         <div className="mn-composer border-t px-4 py-4 max-w-3xl w-full mx-auto flex gap-2.5" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
           <button onClick={async () => { const { startRoom } = await import('@/lib/startRoom'); let n = '玩家'; try { n = localStorage.getItem('name') || n; } catch {} const r = await startRoom('soup', n, en ? 'en' : 'zh', { quick: true }); if (r.url) window.location.href = r.url; else if (r.login || r.upgrade) window.location.href = '/play'; }}
-            className="flex-1 py-3 rounded-xl bg-[#7d1d1d] border border-[#a83232]/60 text-[#f2ead9] font-serif tracking-[.15em]">{daily ? (en ? 'Play a regular one' : '再来一碗普通的') : '再来一碗'}</button>
-          <a href="/play" className="px-5 py-3 rounded-xl border border-[#d8c7a8]/15 text-parchment/70 text-[14px]">回到大厅</a>
+            className="flex-1 py-3 rounded-xl bg-[#7d1d1d] border border-[#a83232]/60 text-[#f2ead9] font-serif tracking-[.15em]">{daily ? (en ? 'Play a regular one' : '再来一碗普通的') : L('再来一碗', 'Another one')}</button>
+          <a href="/play" className="px-5 py-3 rounded-xl border border-[#d8c7a8]/15 text-parchment/70 text-[14px]">{L('回到大厅', 'Lobby')}</a>
         </div>
       )}
     </main>
@@ -379,13 +387,13 @@ function SoupMsg({ m, mine, who, en = false }: { m: any; mine: boolean; who: str
     );
   }
   if (type === 'soup_surface') {
-    return <Narration text={m.content} fresh={fresh(m)} label="汤面" collapse={false} />;
+    return <Narration text={m.content} fresh={fresh(m)} label={en ? 'Setup' : '汤面'} collapse={false} />;
   }
   if (type === 'soup_hint') {
     return (
       <div className="flex justify-center nf-in">
         <div className="max-w-[88%] rounded-2xl border border-[#8fd3b8]/35 bg-[#8fd3b8]/[0.07] px-4 py-2.5 text-center">
-          <div className="text-[10.5px] tracking-[.3em] text-[#8fd3b8]/85">{m.payload?.auto ? '主持人低声说' : '提示'}</div>
+          <div className="text-[10.5px] tracking-[.3em] text-[#8fd3b8]/85">{m.payload?.auto ? (en ? 'The host whispers' : '主持人低声说') : (en ? 'Hint' : '提示')}</div>
           <div className="mt-0.5 font-serif text-[15px] text-[#e6f5ef]">{m.content}</div>
         </div>
       </div>
@@ -415,7 +423,7 @@ function SoupMsg({ m, mine, who, en = false }: { m: any; mine: boolean; who: str
   }
   return (
     <div className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
-      <span className="text-[11px] text-parchment/35 mb-1 px-1">{who}{mine ? '（你）' : ''}</span>
+      <span className="text-[11px] text-parchment/35 mb-1 px-1">{who}{mine ? (en ? ' (you)' : '（你）') : ''}</span>
       <div className={`max-w-[82%] px-4 py-2.5 rounded-2xl ${mine ? 'rounded-br-md' : 'rounded-bl-md'} ${bubCls(bub, mine ? 'bg-[#2a1416]/90 border border-[#7d1d1d]/50' : 'bg-white/[0.04] border border-[#d8c7a8]/10')} text-[15px] text-parchment/90`}>{m.content}</div>
     </div>
   );

@@ -67,7 +67,7 @@ export async function POST(req: Request) {
     for (const [seat, c] of Object.entries(tally)) { if (c > top) { top = c; executedSeat = seat; tie = false; } else if (c === top) tie = true; }
     const aliveN = aliveBp.length; const threshold = Math.ceil(aliveN / 2);
     if (!executedSeat || tie || top < threshold) executedSeat = null;
-    const tallyStr = Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([seat, c]) => `${labelOfSeat(seat)} ${c}`).join('、') || (en ? 'no votes' : '无人投票');
+    const tallyStr = Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([seat, c]) => `${labelOfSeat(seat)} ${c}`).join(en ? ', ' : '、') || (en ? 'no votes' : '无人投票');
     const execText = executedSeat
       ? (en ? `🗳 Tally: ${tallyStr} (alive ${aliveN}, majority needs ${threshold}). Executed: ${labelOfSeat(executedSeat)}.` : `🗳 计票：${tallyStr}（存活 ${aliveN}，过半需 ${threshold} 票）。今日处决：${labelOfSeat(executedSeat)}。`)
       : (en ? `🗳 Tally: ${tallyStr} (alive ${aliveN}, majority needs ${threshold}). No execution (tie or below threshold).` : `🗳 计票：${tallyStr}（存活 ${aliveN}，过半需 ${threshold} 票）。票数不过半或平票，今日无人被处决。`);

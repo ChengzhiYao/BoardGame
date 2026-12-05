@@ -601,7 +601,7 @@ function MessageRow({ m, mine, seat, who, lang, mySeat, worldInNarr }: { m: any;
   }
   if (m.sender_type === 'system' && type === 'world') {
     // 旧消息格式：【世界反应】xxx · 嫌疑值 +2（现 5）
-    const raw = String(m.content || '').replace(/^【世界反应】/, '');
+    const raw = String(m.content || '').replace(/^【(世界反应|暗流)】/, '').replace(/^([^：:]{1,40})：/, en ? '$1: ' : '$1：'); /* 「暗流」(NPC 在幕后做的事)也走这里:英文房间别露出中文标签和全角冒号 */
     const dm = raw.match(/嫌疑值\s*([+-]\d+)/);
     const delta = typeof m.payload?.delta === 'number' ? m.payload.delta : dm ? Number(dm[1]) : 0;
     const text = raw.replace(/\s*·?\s*嫌疑值[^·]*$/, '').trim();

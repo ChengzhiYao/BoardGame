@@ -72,7 +72,7 @@ export async function POST(req: Request) {
     const rows = roles.map((r: any) => {
       const real = realSeats.includes(r.seat);
       if (r.seat === compSeat) { r.name = comp.name; return { room_id: roomId, seat: r.seat, display_name: String(comp.name).slice(0, 20), is_ai: true, alive: true }; }
-      return { room_id: roomId, seat: r.seat, display_name: real ? nameOfSeat(r.seat) : `玩家${++aiIdx}`, is_ai: !real, alive: true };
+      return { room_id: roomId, seat: r.seat, display_name: real ? nameOfSeat(r.seat) : (room.language === 'en' ? `Player ${++aiIdx}` : `玩家${++aiIdx}`), is_ai: !real, alive: true };
     });
     if (comp && compSeat) await admin.from('rooms').update({ companion: { ...comp, seat: compSeat } }).eq('id', roomId);
     await admin.from('botc_players').insert(rows);

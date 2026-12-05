@@ -308,7 +308,7 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
             <div className="text-[12px] text-parchment/35">比如：「他是故意的吗？」「这件事发生在晚上？」</div>
           </div>
         )}
-        {messages.filter((m) => m.payload?.type !== 'soup_surface').map((m) => <SoupMsg key={m.id} m={m} mine={m.sender_player_id === props.myPlayerId} who={nameOf(m.sender_player_id)} />)}
+        {messages.filter((m) => m.payload?.type !== 'soup_surface').map((m) => <SoupMsg key={m.id} en={en} m={m} mine={m.sender_player_id === props.myPlayerId} who={nameOf(m.sender_player_id)} />)}
         {ended && daily && isHost && <DailyResult en={en} />}
         {ended && !daily && <SoupEnd en={en} solved={solvedIt} questions={qCount} hints={hintsUsed} grid={messages.filter((m) => m.sender_type === 'kp' && m.payload?.type === 'soup_answer' && m.payload?.verdict).map((m) => ({ '是': '🟩', '不是': '🟥', '无关': '⬜', '是也不是': '🟨' } as any)[m.payload.verdict] || '⬜').join('') + (solvedIt ? '✅' : '')} />}
         {busy && <div className="flex justify-center py-2"><span className="inline-flex gap-1.5">{[0, 1, 2].map((d) => <span key={d} className="w-1.5 h-1.5 rounded-full bg-[#c9a96e]/70 animate-bounce" style={{ animationDelay: `${d * 140}ms` }} />)}</span></div>}
@@ -362,7 +362,9 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
   );
 }
 
-function SoupMsg({ m, mine, who }: { m: any; mine: boolean; who: string }) {
+/* 英文房间:盖章的「是/不是/无关」也要是英文(以前英文玩家看到的全是中文章) */
+const VERDICT_EN: Record<string, string> = { '是': 'Yes', '不是': 'No', '无关': 'Irrelevant', '是也不是': 'Yes & no', '答对了': 'Correct', '还差一点': 'Not quite' };
+function SoupMsg({ m, mine, who, en = false }: { m: any; mine: boolean; who: string; en?: boolean }) {
   const bub = useBubble(m.sender_player_id, mine);
   const type = m.payload?.type;
   if (type === 'companion') {
@@ -390,7 +392,7 @@ function SoupMsg({ m, mine, who }: { m: any; mine: boolean; who: string }) {
     );
   }
   if (type === 'soup_reveal') {
-    return <Narration text={m.content} fresh={fresh(m)} tone="reveal" label="汤底" collapse={false} />;
+    return <Narration text={m.content} fresh={fresh(m)} tone="reveal" label={en ? 'The truth' : '汤底'} collapse={false} />;
   }
   if (m.sender_type === 'kp') {
     const raw = String(m.content || '');
@@ -403,7 +405,7 @@ function SoupMsg({ m, mine, who }: { m: any; mine: boolean; who: string }) {
     const rest = right || wrong ? raw.replace(/^[✅❌]\s*(答对了！|还差一点。|Correct!|Not quite\.)?\s*/, '') : note;
     return (
       <div className="flex flex-col items-center gap-1.5 py-1">
-        <span className={`mn-stamp ${tone} ${fresh(m) ? 'mn-stamp-in' : ''}`}>{word}</span>
+        <span className={`mn-stamp ${tone} ${fresh(m) ? 'mn-stamp-in' : ''}`}>{en ? VERDICT_EN[word] || word : word}</span>
         {rest && <span className="max-w-[85%] text-center text-[12.5px] font-serif text-parchment/55">{rest}</span>}
       </div>
     );

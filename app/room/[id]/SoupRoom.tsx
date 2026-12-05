@@ -25,6 +25,7 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
   const [messages, setMessages] = useState<any[]>(props.initialMessages);
   useTTS({ lang: props.room.language, messages, roomId: props.room.id, speakInitial: isFreshSurface, classify: (m: any) => { const t = m.payload?.type; if (t === 'soup_surface' || t === 'soup_reveal' || m.sender_type === 'kp') return { kind: 'narrator' as const, text: m.content, audio: m.payload?.audio, urgent: t === 'soup_reveal' }; return null; } });
   const [text, setText] = useState('');
+  const [nudgeOff, setNudgeOff] = useState(false);
   const [busy, setBusy] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [stBump, setStBump] = useState(0);
@@ -347,6 +348,13 @@ export default function SoupRoom(props: ShellProps & { soupSurface?: string }) {
                 </div>
                 <button onClick={ask} disabled={busy || !text.trim()} className="shrink-0 h-[46px] px-5 rounded-xl bg-[#c9a96e] text-[#0b0c0f] font-medium disabled:opacity-40">{L('问', 'Ask')}</button>
               </div>
+              {/* 没玩过海龟汤的人不知道什么时候该「说出真相」:离真相够近了就明说一句 */}
+              {heat >= 70 && !nudgeOff && (
+                <div className="flex items-center gap-2 rounded-xl border border-[#e8b07a]/45 bg-[#2a1a10]/70 px-3.5 py-2.5 text-[13px] text-[#f0d2a8]">
+                  <span className="flex-1">{L('你好像已经拼出大半了!点「我知道了」,把整个故事讲出来试试——说错也没关系。', "You've pieced most of it together! Tap \"I got it\" and tell the whole story — it's fine to be wrong.")}</span>
+                  <button onClick={() => setNudgeOff(true)} aria-label="close" className="text-[#f0d2a8]/50 px-1">×</button>
+                </div>
+              )}
               <div className="flex items-center gap-2">
                 <button onClick={() => setGuessing(true)} className={`flex-1 h-10 rounded-xl border text-[13.5px] font-serif tracking-wide ${heat >= 65 ? 'border-[#e8b07a]/60 text-[#e8b07a] animate-pulse' : 'border-[#c9a96e]/35 text-[#c9a96e]'}`}>{L('我知道了 · 说出真相', 'I got it · name the truth')}</button>
                 <button onClick={getHint} disabled={hinting} className={`shrink-0 h-10 px-3.5 rounded-xl border text-[13px] flex items-center gap-1.5 disabled:opacity-50 ${qCount >= 8 && hintLeft ? 'border-[#8fd3b8]/45 text-[#bfeadb]' : 'border-white/10 text-parchment/40'}`}>

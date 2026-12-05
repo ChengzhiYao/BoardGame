@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     const want = { difficulty: difficulty || '普通', supernatural: supernatural || 'any', tone: tone || 'any', gore: Number(gore ?? 0), horror: Number(horror ?? 0), edge: Number(edge ?? 50) };
 
     // 1) 题库里挑：同语言、同难度、设置相近、这个房间里的人都没玩过的
-    let pick: any = null;
+    let pick: any = null; let starter: any = null;
     try {
       const { data: members } = await admin.from('players').select('user_id').eq('room_id', roomId);
       const uids = (members || []).map((m: any) => m.user_id).filter(Boolean);
@@ -55,6 +55,12 @@ export async function POST(req: Request) {
       const rids = Array.from(new Set((theirRooms || []).map((r: any) => r.room_id)));
       const { data: seenP } = rids.length ? await admin.from('soup_puzzles').select('lib_id').in('room_id', rids).not('lib_id', 'is', null) : { data: [] as any[] };
       const seen = new Set((seenP || []).map((x: any) => x.lib_id));
+      // 房间里所有人都没喝过汤(没出过一道题):先来一碗入门汤,问几个问题就能拼出来,让人先学会怎么玩
+      if (!rc?.companion) {
+        const { count: everSoup } = rids.length ? await admin.from('soup_puzzles').select('id', { count: 'exact', head: true }).in('room_id', rids).neq('room_id', roomId) : { count: 0 } as any;
+        if (!everSoup) { const { pickStarter } = await import('@/lib/soup/starter'); const st = pickStarter(lang); starter = { title: st.title, surface: st.surface, bottom: st.bottom, difficulty: lang === 'en' ? 'Beginner' : '入门' }; }
+      }
+      if (starter) throw 'starter';
       const { data: lib } = await admin.from('soup_library').select('id, title, surface, bottom, difficulty, supernatural, tone, gore, horror, edge, plays, solved, surface_audio, bottom_audio').eq('lang', lang).limit(500);
       const near = (a: any, b: number) => a == null || Math.abs(Number(a) - b) <= 25;
       const cands = (lib || []).filter((p: any) => !seen.has(p.id)
@@ -71,9 +77,12 @@ export async function POST(req: Request) {
         pick = cands.find((_: any, i: number) => (r -= w[i]) <= 0) || cands[0];
       }
     } catch { pick = null; }
+    if (starter) pick = null;
 
     let data: any, usage: any = null, libId: string | null = null;
-    if (pick) {
+    if (starter) {
+      data = starter;
+    } else if (pick) {
       data = { title: pick.title, surface: pick.surface, bottom: pick.bottom, difficulty: pick.difficulty || want.difficulty, surface_audio: pick.surface_audio, bottom_audio: pick.bottom_audio };
       libId = pick.id;
       await admin.from('soup_library').update({ plays: (pick.plays || 0) + 1 }).eq('id', pick.id);
@@ -99,7 +108,7 @@ export async function POST(req: Request) {
     await admin.from('messages').insert({
       room_id: roomId, sender_type: 'kp', turn_no: 0,
       content: data.surface,
-      payload: { type: 'soup_surface', audio: data.surface_audio || undefined, lib: libId || undefined, fog: fogTier(data.difficulty || difficulty, horror) },
+      payload: { type: 'soup_surface', audio: data.surface_audio || undefined, lib: libId || undefined, fog: starter ? 1 : fogTier(data.difficulty || difficulty, horror), starter: starter ? true : undefined },
     });
     if (usage) await admin.from('api_usage').insert({ room_id: roomId, kind: 'llm_main', model: usage.model, prompt_tokens: usage.promptTokens, completion_tokens: usage.completionTokens, latency_ms: usage.latencyMs });
     try { await consume(admin, user.id, 'soup', via); } catch {}
